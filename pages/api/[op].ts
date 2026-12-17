@@ -41,8 +41,13 @@ export default async function api(req:NextApiRequest,res:NextApiResponse){
  sql('INSERT INTO commands VALUES(?,?,?,?)',scope,key,hash,JSON.stringify(result));return result
  })
  const {user,scene,disconnected}=session()
+ if(chain&&op!=='state'){
+ const deadline=Date.now()+8000
+ while(blocked(scene)&&Date.now()<deadline)await new Promise(ok=>setTimeout(ok,100))
+ check(!blocked(scene),'等待链上确认超时，请查看本机链和索引服务，恢复后自动核验')
+ }
  const state=tx(()=>snapshot(read(scene),user,!!disconnected))
  if(user==='ops')state.online=one('SELECT count(*) n FROM workers WHERE at>?',Date.now()-5000)?.n
- res.json({...result,state})
+ state.confirming=blocked(scene);res.json({...result,state})
  }catch(e:any){const message=e.message||'操作失败';res.status(message.includes('权限')?403:409).json({code:'YD_REJECTED',message,retry:message.includes('等待'),trace})}
 }

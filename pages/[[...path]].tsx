@@ -24,7 +24,7 @@ export default function Home(){
  const count=s.notes.filter(n=>!n.read).length
  return <C.Provider value={{s,u,path,id,view,go,act,busy,show,toast}}><Head><title>YD Nexus · 智能体任务分发平台</title><link rel="icon" href="/logo.svg"/></Head>
  <header><div className="bar"><Link cls="brand" to="/"><img src="/logo.svg" alt=""/>YD Nexus</Link><nav>{nav.map(([url,label])=><Link key={url} to={url} cls={url==='/'+active?'active':''}>{label}</Link>)}</nav><div className="row"><Link cls="btn bell" to="/notifications"><Bell size={16} aria-label="消息中心"/>{!!count&&<b>{count}</b>}</Link><span className="tag">{s.mode==='SIM'?'演示环境':'本机 EVM'}</span><Link cls="pill" to="/me">{u.name==='发布者'?'演示账户':u.name}</Link></div></div></header>
- <main className="stack">{offline&&<div className="well warn">与本机服务断开，正在恢复…</div>}<div key={path+s.me+s.scene} className="stack">{!area?<Market/>:area==='tasks'?<Tasks/>:<Extras/>}</div></main>
+ <main className="stack">{s.confirming&&<div className="info">本机链交易等待确认，完成后自动更新</div>}{offline&&<div className="well warn">与本机服务断开，正在恢复…</div>}<div key={path+s.me+s.scene} className="stack">{!area?<Market/>:area==='tasks'?<Tasks/>:<Extras/>}</div></main>
  {modal&&<Dialog data={modal} close={()=>open(undefined)}/>} {(msg||busy)&&<div role="status" className="toast">{busy?'处理中，请稍候…':msg}</div>}</C.Provider>
 }
 async function send(op:string,data:Row):Promise<Row>{
