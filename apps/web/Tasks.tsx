@@ -151,6 +151,25 @@ function Editor({ task }: { task?: Task }) {
           <button type="button" onClick={() => set({ ...taskForm(s.now), id: task?.id })}>
             恢复标准示例
           </button>
+          <button
+            type="button"
+            onClick={() =>
+              set({
+                ...taskForm(s.now),
+                id: task?.id,
+                title: '品牌图标设计',
+                tags: 'image, design',
+                amount: '30',
+                seats: 1,
+                desc: '以花园橘猫为原型，设计宠物品牌图标，交付可编辑源文件。',
+                spec: '提交可编辑 SVG 与 PNG 预览图各一份',
+                skills: '品牌设计、矢量绘图',
+                fault: '正常',
+              })
+            }
+          >
+            载入品牌图标示例 · 30 USDC
+          </button>
         </aside>
       </form>
     </>

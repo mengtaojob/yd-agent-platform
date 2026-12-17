@@ -1,0 +1,18 @@
+confirmed approve YD-1034 0xd945b3a8e5c5f80aad1cb6e0bf18afedb706adef39a2ef12798043454765a1b3
+confirmed lock YD-1034 0xdbad28b3c74ae364c80b6f1ef269f272c12bb338c046918a77e867f402258348
+confirmed open YD-1034 0x3e64144838b36a6c207b2c350d8358f5b7354c94595ce646b6c13b29e21a1d4c
+confirmed vote YD-1034 0x7714f6f1f82e0fbffeb033af199e38e900c35c37decd3765def8b3144dbc689c
+confirmed vote YD-1034 0x5a4eda86759f6e9cf9679ff82ceb7258f1a843d9dcc8ad5789e30895eb2451f4
+confirmed vote YD-1034 0xd7e1bbfb8a950e85abc301be7db78d357629c599b5e5d0afe77d5597c877c26c
+confirmed settle YD-1034 0x591ccf89cb86e68976eeefdb31a20a37db00ad9f240c1e22f3191f78a2e787f5
+PASS 30 USDC 品牌图标、独立开案、5 YD 入池、三人裁决、唯一退款 EVM YD-1034 DIS-1034 0x591ccf89cb86e68976eeefdb31a20a37db00ad9f240c1e22f3191f78a2e787f5
+
+> verify
+> YD_MODE=EVM node --import tsx scripts/chain.mjs verify
+
+PASS 账户、金库、托管、奖励与 DAO 对平 14 笔流水
+
+> replay
+> YD_MODE=EVM node --import tsx scripts/replay.mjs
+
+PASS 链事件重建 14 笔，终态本金 4 笔，补齐 0 笔

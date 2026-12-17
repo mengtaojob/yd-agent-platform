@@ -40,6 +40,7 @@ try {
   ts('boundaries')
   run('scripts/privacy.mjs')
   run('scripts/browser.mjs')
+  run('scripts/dispute.mjs')
   run('scripts/routes.mjs')
   console.log('全部离线套件通过')
 } finally {
