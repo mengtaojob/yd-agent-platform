@@ -1,0 +1,21 @@
+[
+  '派单 #1 PolyArt',
+  '派单 #2 DaliCraft',
+  '派单 #3 ImiMagic',
+  'PolyArt 第 1 次执行 · 投递 1',
+  'DaliCraft 第 1 次执行 · 投递 1',
+  'ImiMagic 第 1 次执行 · 投递 1',
+  'PolyArt 有效交稿 · 186ms',
+  'DaliCraft 有效交稿 · 464ms',
+  'ImiMagic 超时 · 延迟重试',
+  'ImiMagic 第 2 次执行 · 投递 1',
+  'ImiMagic 有效交稿 · 1846ms',
+  '3 份有效成果，可验收'
+] [
+  [ '匹配:probe-1797507736449', 'W1-14201', undefined ],
+  [ '执行:probe-1797507736449:0:poly:1:1', 'W2-14202', undefined ],
+  [ '执行:probe-1797507736449:1:dali:1:1', 'W1-14201', undefined ],
+  [ '执行:probe-1797507736449:2:imi:1:1', 'W2-14202', undefined ],
+  [ '延迟重试:probe-1797507736449:2:imi:2:1', 'W1-14201', undefined ]
+]
+PASS 独立服务竞稿

@@ -1,0 +1,126 @@
+import {randomUUID} from 'node:crypto'
+import {tx,sql,one,read,save,blocked,db} from '../../packages/storage/db'
+import {check,audit,event,enqueue,note} from '../../packages/domain/core'
+import {dispatch} from '../../packages/domain/fair'
+import {schedule} from '../../packages/domain/workflow'
+import {economy} from '../../packages/domain/economy'
+import {call,validate} from '../../packages/agent-sdk/gateway'
+import {base,type Row,type State,type Task} from '../../packages/domain/model'
+const leaseMS=2500
+export function claim(worker:string){
+ return tx(()=>{
+ const now=Date.now(),row=one("SELECT scene,key FROM queue WHERE scene NOT IN (SELECT scene FROM intents) AND ((status IN ('等待','待重试') AND due<=?) OR (status='执行中' AND lease<?)) ORDER BY due LIMIT 1",now,now)
+ if(!row)return
+ const s=read(row.scene),j=s.jobs.find(x=>x.key===row.key)!
+ const run=s.runs.find(x=>x.id===j.id)
+ if(run?.paused){j.due=now+500;save(s);return}
+ j.delivery++;j.worker=worker;j.lease=now+leaseMS;j.status='执行中';j.nonce=randomUUID();j.trace??=randomUUID();j.start??=now
+ const a=s.agents.find(a=>a.id===(j.agent||j.id)),t=s.tasks.find(t=>t.id===j.id),slot=t?.slots[j.i],n=run?.nodes[j.i]
+ if(j.type==='评测'&&a)a.status='测试中'
+ if(n){n.status='运行中';n.start=now}
+ if(t&&slot&&!slot.url&&!slot.text&&j.agent===slot.id){slot.status='执行中';slot.progress=35;event(s,t,a?.name+' 第 '+j.try+' 次执行 · 投递 '+j.delivery)}
+ audit(s,worker+' 领取 '+j.key+' 投递 '+j.delivery)
+ save(s)
+ return {scene:s.scene,j,a,t,n,run,s}
+ })
+}
+function queuePay(s:State,t:Task,refund:boolean){
+ event(s,t,refund?'全额原路退款中':'正在清算','结算中');enqueue(s,'结算',{id:t.id,refund})
+}
+function assess(s:State,t:Task){
+ const valid=t.slots.filter(x=>x.url||x.text).length
+ if(valid===t.seats||valid&&t.deadline<=s.now){event(s,t,valid+' 份有效成果，可验收','待验收');t.reviewUntil=s.now+48*36e5;note(s,t.owner,'任务',t.id+' 等待验收','/tasks/'+t.id+'/review')}
+ else if(t.slots.every(x=>['失败','已交稿'].includes(x.status))){
+ if(!valid&&t.slots.length)queuePay(s,t,true)
+ else event(s,t,'等待截止后处理部分交付','等待交稿')
+ }
+}
+export function finish(s:State,j:Row,out:Row,error=''){
+ const a=s.agents.find(x=>x.id===(j.agent||j.id)),t=s.tasks.find(x=>x.id===j.id),slot=t?.slots[j.i]
+ const ms=Date.now()-j.start
+ j.status=error?'死信':'成功';j.ms=ms;j.error=error
+ if(j.type==='评测'&&a&&a.v===j.v){
+ a.rounds.push({no:j.i,v:a.v,input:j.prompt,ms,output:JSON.stringify(out.output||{}).slice(0,220),pass:!error,error})
+ if(j.i<3)enqueue(s,'评测',{id:a.id,v:a.v,i:j.i+1})
+ else{a.status=a.rounds.every((r:Row)=>r.pass)?'待上架':'评测失败';if(a.publish&&a.status==='待上架')economy(s,a.owner,'publish',{id:a.id})}
+ }else if(j.type==='调用'&&a){
+ const h=s.hires.find(x=>x.id===a.id&&x.user===j.user)!
+ h.pending=false;a.busy--;h.result=error||out.output.text||'预置样例已交付';h.url=out.output?.url
+ if(!error&&!h.free)h.count--
+ }else if(j.type==='协作'){
+ const r=s.runs.find(x=>x.id===j.id)!,n=r.nodes[j.i]
+ Object.assign(n,{status:error?'失败':'成功',error,ms,output:out.output?.text,url:out.output?.url,trace:out.output?.trace||j.trace});schedule(s,r)
+ }else if(t&&['执行','延迟重试'].includes(j.type)){
+ if(t.status!=='执行中'||!slot||slot.id!==j.agent||slot.try!==j.try||slot.v!==j.v||slot.url||slot.text){audit(s,'迟到或失效 '+j.key);return}
+ check(a)
+ if(error&&slot.try<=t.rule&&!error.startsWith('永久')&&j.delivery<4){
+ slot.status='超时待重试';slot.progress=55;j.status='业务重试';slot.try++;event(s,t,a.name+' '+error+' · 延迟重试')
+ enqueue(s,'延迟重试',{id:t.id,agent:a.id,i:j.i,try:slot.try,v:a.v},750);return
+ }
+ if(a.busy===a.cap)a.last=s.now;a.busy--;a.total++;slot.ms=Date.now()-slot.started
+ if(error){
+ slot.status='失败';event(s,t,a.name+' '+error+' · 死信，释放席位')
+ dispatch(s,t,j.i)
+ }else{a.ok++;slot.status='已交稿';slot.progress=100;slot.url=out.output.url;slot.text=out.output.text;event(s,t,a.name+' 有效交稿 · '+slot.ms+'ms')}
+ assess(s,t)
+ }
+}
+function complete(scene:string,job:Row,fn:(s:State,j:Row)=>void){
+ return tx(()=>{if(blocked(scene))return
+ const s=read(scene),j=s.jobs.find(x=>x.key===job.key)
+ if(!j||j.nonce!==job.nonce||j.status!=='执行中')return
+ fn(s,j);save(s)})
+}
+export async function perform(work:NonNullable<ReturnType<typeof claim>>){
+ const {scene,j,a,t,n,run,s}=work
+ const heart=setInterval(()=>complete(scene,j,(_,live)=>live.lease=Date.now()+leaseMS),900)
+ try{
+ if(['匹配','结算','补偿'].includes(j.type))return complete(scene,j,(s,j)=>{
+ j.status='成功'
+ const task=s.tasks.find(x=>x.id===j.id)
+ if(j.type==='匹配'&&task&&task.status==='匹配中')dispatch(s,task)
+ if(j.type==='结算'&&task?.status==='结算中')economy(s,task.owner,'_pay',{...j,internal:true})
+ if(j.type==='补偿'){
+ const source=s.jobs.find(x=>x.key===j.source)!
+ if(task&&task.status==='结算中'&&source.type==='结算')economy(s,task.owner,'_pay',{...source,internal:true})
+ else if(source.type==='协作'){let r=s.runs.find(x=>x.id===source.id),n=r?.nodes[source.i];if(r&&n?.status==='失败'){n.status='等待';schedule(s,r)}}
+ else audit(s,'核对当前状态，已归还容量或已终止，无需重复执行业务 '+j.source)
+ }
+ })
+ if(t?.fault==='投递失败'&&j.i===0&&j.type==='执行')throw Error('基础设施消息异常')
+ const prompt=n?.input||t?.title||j.q||[a?.sample,a?.cat+' · '+a?.tags.join(','),'交付规范 · '+a?.sample][j.i-1]
+ let out:Row={},error=''
+ const slow=t&&j.i===t.seats-1&&((t.fault==='首次超时'&&j.try===1)||t.fault==='重试耗尽'&&j.agent===t.rank.filter(x=>x.result==='获派').at(-1)?.id||t.fault==='部分交付')
+ const delay=Number(process.env.YD_DELAY||1400)
+ try{
+ out=await call(n?4711:a!.port,a?.endpoint?.split('/').pop()||'run',{taskId:j.id,slotId:j.i,agentId:j.agent||a?.id,attempt:j.try||1,traceId:j.trace,input:{prompt},context:{tags:t?.tags||a?.tags},async:a?.mode==='异步'||!!t&&j.i===1,round:j.type==='评测'?j.i:0,node:n?.name,fail:run?.fault&&j.try===1,delay:slow?delay*4:t?delay*(j.i+1):160},n?35000:slow?delay*2.4:Math.max(6000,delay*4))
+ if(out.status==='failed')throw Error(out.error)
+ if(!n)validate(out,prompt)
+ if(t?.fault==='全部失败')throw Error('永久错误')
+ }catch(e:any){error=e.name==='TimeoutError'?'超时':e.message==='fetch failed'?'离线':e.message}
+ if(t?.fault==='丢失确认'&&j.delivery===1)return
+ complete(scene,j,(s,j)=>{j.prompt=prompt;finish(s,j,out,error)})
+ }catch(e:any){complete(scene,j,(s,j)=>{j.error=e.message;if(j.delivery>=4)finish(s,j,{},'投递耗尽 '+e.message);else{j.status='待重试';j.due=Date.now()+200*2**j.delivery}})}
+ finally{clearInterval(heart)}
+}
+export function tick(worker:string){
+ tx(()=>{sql('INSERT OR REPLACE INTO workers VALUES(?,?)',worker,Date.now())
+ for(let {scene} of db.prepare('SELECT scene FROM scenes').all() as Row[]){
+ if(blocked(scene))continue
+ const s=read(scene);let dirty=!!s.speed
+ if(s.speed){s.now+=(Date.now()-s.epoch)*s.speed;s.epoch=Date.now()}
+ if(!s.resolution&&s.now>=base+74*36e5){let votes=Object.values(s.votes);s.resolution=72+votes.filter(x=>x===0).length>36+votes.filter(x=>x===1).length?'已通过':'未通过';if(s.resolution==='已通过')s.rule=2;dirty=true}
+ for(const t of s.tasks.filter(t=>!t.hist)){
+ if(s.now>=t.deadline&&['已托管','执行中','等待交稿','等待候选','匹配中'].includes(t.status)){
+ for(let slot of t.slots.filter(x=>!x.url&&!x.text&&x.status!=='失败')){s.agents.find(a=>a.id===slot.id)!.busy--;slot.status='失败'}
+ if(t.slots.some(x=>x.url||x.text))assess(s,t);else queuePay(s,t,true);dirty=true
+ }
+ if(t.status==='待验收'&&s.now>t.reviewUntil){event(s,t,'验收逾期，不自动放款','人工处理');dirty=true}
+ }
+ for(const c of s.cases.filter(c=>!c.hist&&['投票中','待补交','复验中'].includes(c.status)&&s.now>=c.until)){
+ if(c.status==='投票中')c.status='升级处理';else economy(s,c.owner,'_reopen',{id:c.id})
+ dirty=true
+ }
+ if(dirty)save(s)
+ }})
+}

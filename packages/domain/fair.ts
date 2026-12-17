@@ -1,0 +1,33 @@
+import type {Agent,Task,State,Row} from './model'
+import {event,enqueue} from './core'
+// 等待时间只在可接单区间累加，恢复空位时重新起算。
+export function score(a:Agent,now:number){
+ const wait=40*Math.min(1,Math.max(0,(now-a.last)/36e5)),load=30*(a.cap-a.busy)/a.cap,history=20*(a.ok+4)/(a.total+5),bonus=now-a.born<7*864e5&&a.ok<5?10:0
+ return {wait,load,history,bonus,score:wait+load+history+bonus}
+}
+export function rank(s:State,t:Task){
+ const rows:Row[]=s.agents.map(a=>{
+ let missing=t.tags.filter(x=>!a.tags.includes(x))
+ const reason=a.status!=='已上架'?a.status:!a.auto?'关闭接单':a.owner===t.owner?'本人回避':missing.length?'缺 '+missing.join(','):a.busy>=a.cap?'无余量':t.used?.includes(a.id)?'已参与':t.fault==='无候选'||t.fault==='部分交付'&&t.used?.length>=t.seats?'演练服务离线':''
+ return {id:a.id,tags:a.tags.join(', '),free:(a.cap-a.busy)+'/'+a.cap,last:a.last,seq:a.seq,miss:a.miss,reason,total:a.total,ok:a.ok,...(reason?{}:score(a,s.now)),result:reason?'剔除':'候补'}
+ }).sort((a,b)=>(b.score??-1)-(a.score??-1)||a.last-b.last||a.seq-b.seq||a.id.localeCompare(b.id))
+ const starved=rows.filter(r=>!r.reason&&r.miss>=20).sort((a,b)=>b.miss-a.miss)[0]
+ if(starved){starved.note='防饥饿优先席';rows.splice(rows.indexOf(starved),1);rows.unshift(starved)}
+ return rows
+}
+export function dispatch(s:State,t:Task,replace?:number){
+ let rows=rank(s,t),picked=0
+ for(const row of rows.filter(r=>!r.reason)){
+ const a=s.agents.find(a=>a.id===row.id)!
+ if(picked>=(replace==null?t.seats:1)){a.miss++;row.note='分数候补 · 连续等待 '+a.miss+' 轮';continue}
+ a.busy++;a.seq=++s.seq;a.last=s.now;a.miss=0;row.result='获派';picked++
+ let i=replace??t.slots.length
+ ;(t.used??=[]).push(a.id)
+ t.slots[i]={id:a.id,status:'已分配',try:1,at:s.now,progress:5,v:a.v,started:Date.now()}
+ enqueue(s,'执行',{id:t.id,agent:a.id,i,try:1,v:a.v})
+ event(s,t,(replace!=null?'候补接替':'派单')+' #'+(i+1)+' '+a.name,'执行中')
+ }
+ if(replace==null){t.rank=rows;if(!picked)event(s,t,'暂无合格候选，可等待、重匹配或退款','等待候选')}
+ else (t.replacements??=[]).push(rows)
+ return picked
+}

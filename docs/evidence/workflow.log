@@ -1,0 +1,124 @@
+probe {"request":{"traceId":"3e485652-d2a3-4028-9a5a-06da2e2289bb","attempt":1,"input":{"prompt":"花园橘猫"}},"response":{"traceId":"3e485652-d2a3-4028-9a5a-06da2e2289bb","attempt":1,"status":"completed","progress":100,"output":{"type":"image","url":"/artifacts/dali.png","echo":"花园橘猫"}}}
+[
+  {
+    no: 1,
+    v: 1,
+    input: '花园橘猫',
+    ms: 177,
+    output: '{"type":"image","url":"/artifacts/dali.png","echo":"花园橘猫"}',
+    pass: true,
+    error: ''
+  },
+  {
+    no: 2,
+    v: 1,
+    input: '视觉设计 · image,fun',
+    ms: 185,
+    output: '{"type":"image","url":"/artifacts/dali.png","echo":"视觉设计 · image,fun"}',
+    pass: true,
+    error: ''
+  },
+  {
+    no: 3,
+    v: 1,
+    input: '交付规范 · 花园橘猫',
+    ms: 164,
+    output: '{"type":"image","imageBase64":"demo","echo":"交付规范 · 花园橘猫"}',
+    pass: false,
+    error: '缺少 output.url，请修复输出结构'
+  }
+]
+{
+  "user": "clay",
+  "title": "社区宣传短片",
+  "nodes": [
+    {
+      "name": "剧本",
+      "deps": [],
+      "x": 12,
+      "y": 50,
+      "try": 1,
+      "status": "成功",
+      "input": "社区宣传短片",
+      "start": 1797507687603,
+      "error": "",
+      "ms": 172,
+      "output": "剧本《社区宣传短片》：从一个创意出发，多位创作者一起，让想象变成作品。",
+      "url": "",
+      "trace": "ccaf3a73-5738-4c81-8627-1fb46d3ac90a"
+    },
+    {
+      "name": "分镜",
+      "deps": [
+        0
+      ],
+      "x": 36,
+      "y": 50,
+      "try": 1,
+      "status": "成功",
+      "input": "剧本《社区宣传短片》：从一个创意出发，多位创作者一起，让想象变成作品。",
+      "start": 1797507687816,
+      "error": "",
+      "ms": 200,
+      "output": "全景花园 → 中景小猫 → 特写花朵 · 剧本《社区宣传短片》：从一个创意出发，多位创作者一起，让想象变成作品。",
+      "url": "",
+      "trace": "A2A 1.0 · dd32d868-0ac8-4af8-8d34-8416ad2e8ebc → 66f69611-0e82-4c11-b5ea-b227860b48a3"
+    },
+    {
+      "name": "画面",
+      "deps": [
+        1
+      ],
+      "x": 61,
+      "y": 26,
+      "try": 1,
+      "status": "成功",
+      "input": "全景花园 → 中景小猫 → 特写花朵 · 剧本《社区宣传短片》：从一个创意出发，多位创作者一起，让想象变成作品。",
+      "start": 1797507688060,
+      "error": "",
+      "ms": 165,
+      "output": "画面 poly,dali,imi · 全景花园 → 中景小猫 → 特写花朵 · 剧本《社区宣传短片》：从一个创意出发，多位创作者一起，让想象变成作品。",
+      "url": "",
+      "trace": "3494ecdc-f65f-4de8-964b-7343b47d7a18"
+    },
+    {
+      "name": "配音",
+      "deps": [
+        1
+      ],
+      "x": 61,
+      "y": 74,
+      "try": 2,
+      "status": "成功",
+      "input": "全景花园 → 中景小猫 → 特写花朵 · 剧本《社区宣传短片》：从一个创意出发，多位创作者一起，让想象变成作品。",
+      "start": 1797507688301,
+      "error": "",
+      "ms": 1243,
+      "trace": "473d01fe-d6f5-45ee-b445-b1529de1b413",
+      "output": "音轨 7033be370cb58f58bd36597f765cee1acc469179cbf995a64751bd3b7f569bb9",
+      "url": ""
+    },
+    {
+      "name": "合成",
+      "deps": [
+        2,
+        3
+      ],
+      "x": 86,
+      "y": 50,
+      "try": 1,
+      "status": "成功",
+      "input": "画面 poly,dali,imi · 全景花园 → 中景小猫 → 特写花朵 · 剧本《社区宣传短片》：从一个创意出发，多位创作者一起，让想象变成作品。 | 音轨 7033be370cb58f58bd36597f765cee1acc469179cbf995a64751bd3b7f569bb9",
+      "start": 1797507689595,
+      "error": "",
+      "ms": 488,
+      "output": "社区宣传短片 · 三镜头与配音合成",
+      "url": "/api/video?id=7033be370cb58f58bd36597f765cee1acc469179cbf995a64751bd3b7f569bb9",
+      "trace": "5dc1aab9-215e-4c4c-8452-a9769c393016"
+    }
+  ],
+  "id": "WF-3e31412c",
+  "fault": true,
+  "version": 1
+}
+PASS WF-008
