@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {sync,reconcile,query,write,deployment,hash,logs,guard,client} from './chain.mjs'
+import {read,save,tx,blocked} from '../packages/storage/db.ts'
+import {economy} from '../packages/domain/economy.ts'
+import {command} from '../packages/domain/actions.ts'
+import {base,taskForm,U} from '../packages/domain/model.ts'
+assert.equal(process.env.YD_MODE,'EVM')
+await guard()
+const scene='本机链'
+const current=()=>tx(()=>read(scene))
+const {nexus,accounts,usd,yd,vault,admin}=deployment()
+async function apply(op,d,user='mint',crash=false){
+ const x=tx(()=>{let s=read(scene);let result=command(s,user,op,d);save(s);return result})
+ if(crash){await assert.rejects(sync(true),/模拟确认后中断/);assert(blocked(scene));console.log('确认后中断，恢复待处理意图')}
+ await sync();return x
+}
+const start=async strategy=>{
+ let {id}=await apply('save',{...taskForm(base),title:'合约验证 '+randomUUID().slice(0,6),amount:10*U,seats:1,tags:['image','fun'],auto:false,deadline:base+80*36e5,strategy})
+ await apply('authorize',{id});await apply('lock',{id})
+ tx(()=>{let s=read(scene),t=s.tasks.find(t=>t.id===id);t.slots=[{id:'dali',status:'已交稿',url:'/artifacts/dali.png',try:1}];t.status='待验收';t.reviewUntil=base+48*36e5;save(s)})
+ return id
+}
+async function settle(id,refund=false,crash=false){
+ tx(()=>{const s=read(scene),j=s.jobs.find(j=>j.type==='结算'&&j.id===id&&j.status==='等待');assert(j);j.status='成功';economy(s,'mint','_pay',{id,internal:true,refund});save(s)})
+ if(crash){await assert.rejects(sync(true),/模拟确认后中断/);assert(blocked(scene));console.log('确认后中断，恢复放款')}
+ await sync()
+ assert.equal((await logs()).filter(l=>l.args.id===hash(id)&&[7,8].includes(l.args.kind)).length,1)
+}
+const key=()=>hash(randomUUID())
+let id=await start(true)
+await assert.rejects(write(accounts.ops,vault,'redeem',[hash(id)]))
+await assert.rejects(write(accounts.ops,nexus,'settle',[key(),hash(id),accounts.ops,false]))
+await assert.rejects(write(accounts.mint,nexus,'settle',[key(),hash(id),accounts.ops,false]))
+await apply('yield',{id});await apply('accept',{id,choice:'dali'});await settle(id,false,true)
+await assert.rejects(write(accounts.mint,nexus,'settle',[key(),hash(id),accounts.mint,true]))
+await apply('claim',{key:'任务 '+id})
+await reconcile()
+id=await start(true)
+let dispute=await apply('dispute',{id,choice:'dali',reason:'资料不完整',proof:'只有位图'})
+await assert.rejects(write(accounts.mint,nexus,'settle',[key(),hash(id),accounts.neo,false]))
+await assert.rejects(write(accounts.neo,nexus,'vote',[key(),hash(id),1]))
+await write(accounts.j1,yd,'transfer',[accounts.low,55])
+await apply('judge',{id:dispute.id,i:0},'j1')
+await assert.rejects(write(accounts.j1,nexus,'vote',[key(),hash(id),1]))
+await assert.rejects(write(accounts.low,nexus,'vote',[key(),hash(id),0]))
+await write(accounts.low,yd,'transfer',[accounts.j1,55])
+for(let who of ['j2','j3'])await apply('judge',{id:dispute.id,i:0},who)
+await settle(id,true)
+await apply('claim',{key:'仲裁 '+dispute.id+' j1'},'j1')
+await reconcile()
+console.log('PASS 锁定、金库、收益、赎回、单次放款、退款、当事人回避、快照转币、重复投票、仲裁奖励、越权拦截')
