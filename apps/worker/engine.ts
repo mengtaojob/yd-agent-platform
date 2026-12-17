@@ -87,7 +87,7 @@ export async function perform(work:NonNullable<ReturnType<typeof claim>>){
  else audit(s,'核对当前状态，已归还容量或已终止，无需重复执行业务 '+j.source)
  }
  })
- if(t?.fault==='投递失败'&&j.i===0&&j.type==='执行')throw Error('基础设施消息异常')
+ if(t?.fault==='投递失败'&&t.used[0]===j.agent&&j.i===0&&j.type==='执行')throw Error('基础设施消息异常')
  const prompt=n?.input||t?.title||j.q||[a?.sample,a?.cat+' · '+a?.tags.join(','),'交付规范 · '+a?.sample][j.i-1]
  let out:Row={},error=''
  const slow=t&&j.i===t.seats-1&&((t.fault==='首次超时'&&j.try===1)||t.fault==='重试耗尽'&&j.agent===t.rank.filter(x=>x.result==='获派').at(-1)?.id||t.fault==='部分交付')

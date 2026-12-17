@@ -1,0 +1,15 @@
+PASS T01 T22 评测拒绝、修复、上架防重复
+PASS T02 免费重复、付费单次、耗尽
+settled YD-1031 1 poly momo SIM-13f3491d-e41053a0
+settled YD-1032 2 imi lens SIM-13f3491d-75be10c0
+settled YD-1033 3 a-3ccbd7bd clay SIM-13f3491d-b790a85a
+PASS T03 T04 T05 T06 T08 T24 T25 席位、回避、重试、策略阻断、唯一支付及终态
+PASS T09 双方激励
+PASS T10 T11 T23 回避、三种裁决、补交与执行
+YD-1037 重试耗尽 待验收 [ 'a-3ccbd7bd', 'poly', 'imi' ]
+YD-1038 丢失确认 待验收 [ 'poly', 'dali', 'imi' ]
+YD-1039 投递失败 待验收 [ 'a-3ccbd7bd', 'dali', 'imi' ]
+YD-1040 无候选 已退款 []
+YD-1041 全部失败 已退款 [ 'bud', 'dali', 'imi' ]
+YD-1042 部分交付 待验收 [ 'poly', 'dali', 'imi' ]
+PASS T05 T07 T14 T19 候补、退款、丢确认、四次投递与补偿
