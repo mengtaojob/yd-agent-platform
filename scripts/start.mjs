@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -35,6 +35,11 @@ function stop(code = 0) {
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop())
 const services = process.argv.includes('--services')
+if (!services && process.env.YD_MODE === 'EVM') {
+  execFileSync(process.execPath, ['--import', 'tsx', 'scripts/chain.mjs', 'preflight'], {
+    stdio: 'inherit',
+  })
+}
 for (const p of [4711, 4712, 4713, 4714, 4715, ...(services ? [] : [port])])
   await new Promise((ok, no) => {
     const srv = net

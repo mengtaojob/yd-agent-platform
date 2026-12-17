@@ -1,0 +1,21 @@
+
+> test:replay
+> YD_MODE=EVM node --import tsx scripts/replay-test.mjs
+
+PASS 链事件重建 11 笔，终态本金 3 笔，补齐 11 笔
+PASS 链事件重建 11 笔，终态本金 3 笔，补齐 0 笔
+
+> verify
+> YD_MODE=EVM node --import tsx scripts/chain.mjs verify
+
+PASS 账户、金库、托管、奖励与 DAO 对平 11 笔流水
+
+> replay
+> YD_MODE=EVM node --import tsx scripts/replay.mjs
+
+PASS 链事件重建 11 笔，终态本金 3 笔，补齐 0 笔
+
+> lint
+> biome lint apps packages scripts pages
+
+Checked 45 files in 23ms. No fixes applied.

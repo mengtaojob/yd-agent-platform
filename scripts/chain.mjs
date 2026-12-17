@@ -268,6 +268,14 @@ export async function reconcile() {
   console.log('PASS 账户、金库、托管、奖励与 DAO 对平', s.ledger.length, '笔流水')
 }
 const cmd = process.argv[2]
+if (cmd === 'preflight') {
+  await guard()
+  assert(existsSync(file) && one('SELECT 1 FROM scenes WHERE scene=?', scene), '请先 npm run deploy')
+  const { nexus, usd, yd, vault } = deployment()
+  for (const contract of [nexus, usd, yd, vault])
+    assert(await client.getCode({ address: contract.address }), '本机链部署不匹配，请检查状态文件')
+  assert.equal((await query(nexus, 'vault')).toLowerCase(), vault.address.toLowerCase())
+}
 if (cmd === 'compile') {
   const c = compile((await import('solc')).default)
   console.log(Object.keys(c))
