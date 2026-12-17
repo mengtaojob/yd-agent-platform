@@ -1,0 +1,7 @@
+Worker Wtest2-16242
+Worker Wtest1-16241
+Agent 4711 16240
+killed 16241 trace f9b1c561-a0e4-481e-8105-84c318864560
+4711 f9b1c561-a0e4-481e-8105-84c318864560 completed
+PASS T18 T19 Wtest2-16242 接管，投递 2 业务 1 有效交稿 1，另一单等待，容量归还
+PASS T20 错误签名与过期签名被拒绝

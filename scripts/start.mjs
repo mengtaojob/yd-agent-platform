@@ -15,7 +15,15 @@ function start(...args) {
   const cp = spawn(process.execPath, args, { stdio: 'inherit' })
   procs.push(cp)
   cp.on('exit', (code) => {
-    if (!stopping) stop(code || 1)
+    procs = procs.filter((child) => child !== cp)
+    if (stopping) return
+    // 单个 Worker 退出时，另一进程可在租约到期后接管，监管程序补足进程数。
+    if (args.includes('apps/worker/main.ts')) {
+      console.warn('Worker 退出，一秒后重启', cp.pid)
+      setTimeout(() => {
+        if (!stopping) start(...args)
+      }, 1000)
+    } else stop(code || 1)
   })
 }
 function stop(code = 0) {

@@ -24,6 +24,11 @@ export function claim(worker: string) {
       save(s)
       return
     }
+    if (j.delivery >= 4) {
+      finish(s, j, {}, '投递耗尽 · 租约过期')
+      save(s)
+      return
+    }
     j.delivery++
     j.worker = worker
     j.lease = now + leaseMS
