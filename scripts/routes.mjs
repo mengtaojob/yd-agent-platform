@@ -1,0 +1,148 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const base = 'http://127.0.0.1:' + (process.env.PORT || 3100)
+const b = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] }),
+  ctx = await b.newContext({ viewport: { width: 1440, height: 900 } })
+await ctx.route('**/*', (r) => (r.request().url().startsWith(base) ? r.continue() : r.abort()))
+let p = await ctx.newPage(),
+  errors = []
+p.on('pageerror', (e) => errors.push(e.message))
+p.on('console', (e) => {
+  if (e.type() === 'error') errors.push(e.text())
+})
+p.setDefaultTimeout(7000)
+const click = (t) => p.getByText(t, { exact: true }).first().click()
+const visit = async (url) => {
+  await p.goto(base + url)
+  await p.waitForSelector('header')
+  await p.waitForTimeout(140)
+  if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
+    errors.push('overflow ' + url + ' ' + p.viewportSize().width)
+}
+const snap = async (n) => p.screenshot({ path: 'docs/evidence/' + n + '.png', fullPage: true })
+const api = async (op, data) => {
+  const r = await ctx.request.post(base + '/api/' + op, {
+    data,
+    headers: { 'idempotency-key': crypto.randomUUID() },
+  })
+  assert(r.ok(), op)
+  return r.json()
+}
+try {
+  await visit('/')
+  await click('上传智能体')
+  await p.getByLabel('智能体名称').fill('ClayBloom' + Date.now())
+  await click('测试连接')
+  await p.waitForSelector('pre')
+  await click('提交三轮评测')
+  await click('修复并复测')
+  await click('确认上架')
+  await p.getByText('暂停接单').waitFor()
+  const evaluation = new URL(p.url()).pathname
+  await visit('/workflows')
+  await click('构造环路')
+  const invalid = p.waitForResponse((r) => r.url().endsWith('/api/validate') && r.status() === 409)
+  await click('校验')
+  await invalid
+  await p.getByText(/存在环路/).waitFor()
+  const expected = errors.findIndex((x) => x.includes('409 (Conflict)'))
+  if (expected >= 0) {
+    console.log('环路校验返回预期 409')
+    errors.splice(expected, 1)
+  }
+  await click('修复模板')
+  await click('启动工作流')
+  await click('重试此节点')
+  await p.waitForSelector('video', { timeout: 40000 })
+  const run = new URL(p.url()).pathname
+  await snap('run')
+  await visit('/tasks/new')
+  await click('下一步，确认托管')
+  await p.waitForURL('**/escrow')
+  const escrow = new URL(p.url()).pathname
+  const task = '/tasks/YD-1024/'
+  const paths = [
+    '/',
+    '/agents/dali',
+    '/workspace',
+    '/agents/new',
+    evaluation,
+    '/tasks',
+    '/tasks/new',
+    escrow,
+    ...['published', 'matching', 'live', 'review', 'receipt'].map((x) => task + x),
+    '/wallet',
+    '/bills',
+    '/dao',
+    '/dao/cases/DIS-1023',
+    '/community',
+    '/community/posts/cat',
+    '/creators/neo',
+    '/notifications',
+    '/wallet/assets',
+    '/wallet/rewards',
+    task + 'strategy',
+    '/tasks/YD-1023/dispute',
+    '/workflows',
+    run,
+    task + 'recovery',
+    '/ops/queue',
+    '/office',
+    '/office/tables/paper',
+    '/office/private',
+    '/me',
+  ]
+  for (const url of paths) {
+    if (url === '/ops/queue') await api('switch', { who: 'ops' })
+    await visit(url)
+    const title = await p.locator('h1').first().innerText()
+    console.log(url, title)
+    if (url === '/ops/queue') await api('switch', { who: 'mint' })
+    if (url.endsWith('/live')) {
+      assert((await p.locator('body').innerText()).includes('等价列表'))
+      await snap('fallback')
+    }
+    if (url === '/office') await snap('office')
+  }
+  for (const width of [1440, 1280, 768, 390]) {
+    await p.setViewportSize({ width, height: 900 })
+    for (const url of [
+      '/',
+      '/tasks/new',
+      escrow,
+      ...['published', 'matching', 'live', 'review', 'receipt'].map((x) => task + x),
+    ]) {
+      await visit(url)
+      if (url === '/tasks/new') {
+        await p.getByLabel('任务标题').fill('VeryLongTitle'.repeat(12))
+        await p.waitForTimeout(60)
+        assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+      }
+      if (url === '/' || url.endsWith('review') || (width === 390 && url.endsWith('matching')))
+        await snap('width-' + width + '-' + (url === '/' ? 'home' : url.split('/').pop()))
+    }
+    console.log('主流程宽度', width)
+  }
+  await visit('/')
+  await p.getByRole('searchbox').fill('DaliCraft')
+  await click('查看详情')
+  await p.goBack()
+  await p.waitForSelector('.agent')
+  assert.equal(await p.locator('.agent').count(), 1)
+  await ctx.setOffline(true)
+  await p.getByText(/与本机服务断开/).waitFor()
+  await ctx.setOffline(false)
+  await p.getByText(/与本机服务断开/).waitFor({ state: 'hidden' })
+  console.log(
+    '离线切换期间浏览器日志',
+    errors.filter((x) => x.includes('ERR_INTERNET_DISCONNECTED')).length,
+  )
+  errors = errors.filter((x) => !x.includes('ERR_INTERNET_DISCONNECTED'))
+  assert.deepEqual(errors, [])
+  console.log('PASS', paths.length, 'routes + four widths + WebGL fallback + back + reconnect')
+} catch (e) {
+  console.log('failed', p.url(), errors, (await p.locator('body').innerText()).slice(-330))
+  throw e
+} finally {
+  await b.close()
+}
