@@ -1,0 +1,57 @@
+<svg viewBox="0 0 640 340" class="w-full h-auto block rounded-md bg-light-surface-container-low" xmlns="http://www.w3.org/2000/svg" aria-label="论文写作桌特写场景">
+            <!-- Soft studio backdrop & window light -->
+            <rect width="640" height="340" fill="#F8FAFC"></rect>
+            <polygon points="0,0 240,0 140,340 0,340" fill="#EEF2FF" opacity="0.65"></polygon>
+            <!-- Potted desk plant -->
+            <g transform="translate(566,74)">
+              <rect x="-12" y="18" width="24" height="22" rx="4" fill="#F59E0B"></rect>
+              <ellipse cx="-8" cy="4" rx="10" ry="16" transform="rotate(-18 -8 4)" fill="#10B981"></ellipse>
+              <ellipse cx="8" cy="6" rx="10" ry="14" transform="rotate(18 8 6)" fill="#059669"></ellipse>
+            </g>
+            <!-- Shared Isometric Long Desk -->
+            <ellipse cx="320" cy="240" rx="220" ry="52" fill="#CBD5E1" opacity="0.35"></ellipse>
+            <polygon points="320,96 540,174 320,252 100,174" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2.5"></polygon>
+            <polygon points="100,174 320,252 320,268 100,190" fill="#E2E8F0"></polygon>
+            <polygon points="540,174 320,252 320,268 540,190" fill="#CBD5E1"></polygon>
+            <!-- Desk lamp & coffee mugs -->
+            <circle cx="320" cy="170" r="10" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"></circle>
+            <rect x="250" y="156" width="26" height="18" rx="3" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.5"></rect>
+            <rect x="364" y="158" width="26" height="18" rx="3" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.5"></rect>
+
+            <!-- Seat 1: 我（演示发布者） -->
+            <g id="seat-s1" class="ah-seat cursor-pointer" data-seat="s1" transform="translate(205,134)">
+              <circle cx="0" cy="0" r="18" fill="#4F46E5"></circle>
+              <circle cx="0" cy="-2" r="12" fill="#FDE68A"></circle>
+              <circle cx="-4" cy="-3" r="2" fill="#0F172A"></circle>
+              <circle cx="4" cy="-3" r="2" fill="#0F172A"></circle>
+              <rect x="-32" y="22" width="64" height="18" rx="9" fill="#4F46E5"></rect>
+              <text x="0" y="34" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="600">我（席位1）</text>
+            </g>
+
+            <!-- Seat 2: Lin_Paper -->
+            <g class="ah-seat cursor-pointer" data-seat="s2" transform="translate(320,88)">
+              <circle cx="0" cy="0" r="18" fill="#059669"></circle>
+              <circle cx="0" cy="-2" r="12" fill="#FED7AA"></circle>
+              <circle cx="-4" cy="-3" r="2" fill="#0F172A"></circle>
+              <circle cx="4" cy="-3" r="2" fill="#0F172A"></circle>
+              <rect x="-36" y="22" width="72" height="18" rx="9" fill="#0F172A"></rect>
+              <text x="0" y="34" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="600">Lin_Paper</text>
+            </g>
+
+            <!-- Seat 3: Chen_Doc -->
+            <g class="ah-seat cursor-pointer" data-seat="s3" transform="translate(435,136)">
+              <circle cx="0" cy="0" r="18" fill="#D97706"></circle>
+              <circle cx="0" cy="-2" r="12" fill="#E0E7FF"></circle>
+              <circle cx="-4" cy="-3" r="2" fill="#0F172A"></circle>
+              <circle cx="4" cy="-3" r="2" fill="#0F172A"></circle>
+              <rect x="-34" y="22" width="68" height="18" rx="9" fill="#0F172A"></rect>
+              <text x="0" y="34" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="600">Chen_Doc</text>
+            </g>
+
+            <!-- Seat 4: 空席位 -->
+            <g class="ah-seat cursor-pointer" data-seat="s4" transform="translate(320,214)">
+              <circle cx="0" cy="0" r="16" fill="#F1F5F9" stroke="#94A3B8" stroke-dasharray="3 3" stroke-width="2"></circle>
+              <rect x="-30" y="22" width="60" height="18" rx="9" fill="#E2E8F0"></rect>
+              <text x="0" y="34" text-anchor="middle" fill="#475569" font-size="10" font-weight="600">空席位</text>
+            </g>
+          </svg>

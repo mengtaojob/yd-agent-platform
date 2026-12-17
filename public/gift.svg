@@ -1,0 +1,114 @@
+<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg" aria-label="软陶微缩星球概念系列">
+            <defs>
+              <linearGradient id="spaceBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1E1B4B"></stop>
+                <stop offset="55%" stop-color="#312E81"></stop>
+                <stop offset="100%" stop-color="#4338CA"></stop>
+              </linearGradient>
+              <radialGradient id="planetGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#818CF8" stop-opacity="0.45"></stop>
+                <stop offset="100%" stop-color="#312E81" stop-opacity="0"></stop>
+              </radialGradient>
+              <radialGradient id="clayPlanet" cx="38%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#A5B4FC"></stop>
+                <stop offset="45%" stop-color="#6366F1"></stop>
+                <stop offset="85%" stop-color="#4338CA"></stop>
+                <stop offset="100%" stop-color="#312E81"></stop>
+              </radialGradient>
+              <linearGradient id="clayHill1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#C4B5FD"></stop>
+                <stop offset="100%" stop-color="#7C3AED"></stop>
+              </linearGradient>
+              <linearGradient id="clayHill2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#93C5FD"></stop>
+                <stop offset="100%" stop-color="#4F46E5"></stop>
+              </linearGradient>
+              <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#C7D2FE" stop-opacity="0.9"></stop>
+                <stop offset="50%" stop-color="#FDE68A" stop-opacity="0.95"></stop>
+                <stop offset="100%" stop-color="#A5B4FC" stop-opacity="0.85"></stop>
+              </linearGradient>
+              <radialGradient id="treeTop" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#6EE7B7"></stop>
+                <stop offset="65%" stop-color="#10B981"></stop>
+                <stop offset="100%" stop-color="#047857"></stop>
+              </radialGradient>
+              <radialGradient id="moonGrad" cx="35%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#FEF3C7"></stop>
+                <stop offset="70%" stop-color="#FCD34D"></stop>
+                <stop offset="100%" stop-color="#D97706"></stop>
+              </radialGradient>
+              <clipPath id="planetClip">
+                <circle cx="320" cy="184" r="102"></circle>
+              </clipPath>
+            </defs>
+            <!-- Deep indigo-violet sky -->
+            <rect width="640" height="360" fill="url(#spaceBg)"></rect>
+            <circle cx="320" cy="184" r="175" fill="url(#planetGlow)"></circle>
+            <!-- Nebula soft clay clouds -->
+            <ellipse cx="120" cy="86" rx="110" ry="42" fill="#4F46E5" opacity="0.25"></ellipse>
+            <ellipse cx="525" cy="282" rx="130" ry="50" fill="#7C3AED" opacity="0.24"></ellipse>
+            <!-- Stars & sparkles -->
+            <circle cx="64" cy="54" r="2.2" fill="#E0E7FF" opacity="0.85"></circle>
+            <circle cx="118" cy="142" r="1.6" fill="#FDE68A" opacity="0.9"></circle>
+            <circle cx="96" cy="268" r="2.4" fill="#C7D2FE" opacity="0.8"></circle>
+            <circle cx="184" cy="52" r="1.8" fill="#FFFFFF" opacity="0.75"></circle>
+            <circle cx="468" cy="48" r="2.2" fill="#FDE68A" opacity="0.9"></circle>
+            <circle cx="556" cy="96" r="2" fill="#E0E7FF" opacity="0.85"></circle>
+            <circle cx="584" cy="214" r="2.5" fill="#C7D2FE" opacity="0.8"></circle>
+            <circle cx="486" cy="306" r="1.8" fill="#FFFFFF" opacity="0.7"></circle>
+            <circle cx="164" cy="312" r="1.8" fill="#FDE68A" opacity="0.75"></circle>
+            <!-- 4-point star glints -->
+            <path d="M138 78 L141 88 L151 91 L141 94 L138 104 L135 94 L125 91 L135 88 Z" fill="#FEF3C7" opacity="0.95"></path>
+            <path d="M518 134 L520.5 141 L527.5 143.5 L520.5 146 L518 153 L515.5 146 L508.5 143.5 L515.5 141 Z" fill="#E0E7FF" opacity="0.9"></path>
+            <path d="M214 294 L216 300 L222 302 L216 304 L214 310 L212 304 L206 302 L212 300 Z" fill="#FDE68A" opacity="0.85"></path>
+            <!-- Back orbital ring -->
+            <g transform="rotate(-16 320 184)">
+              <path d="M148 184 A172 44 0 0 1 492 184" fill="none" stroke="url(#ringGrad)" stroke-width="14" stroke-linecap="round" opacity="0.55"></path>
+              <path d="M164 184 A156 38 0 0 1 476 184" fill="none" stroke="#E0E7FF" stroke-width="3" stroke-dasharray="8 10" opacity="0.6"></path>
+            </g>
+            <!-- Miniature orbiting moon & clay pebble -->
+            <circle cx="496" cy="96" r="20" fill="url(#moonGrad)"></circle>
+            <circle cx="490" cy="91" r="4" fill="#F59E0B" opacity="0.45"></circle>
+            <circle cx="503" cy="102" r="2.8" fill="#B45309" opacity="0.35"></circle>
+            <circle cx="144" cy="236" r="9" fill="#A5B4FC"></circle>
+            <circle cx="141" cy="233" r="2.5" fill="#E0E7FF" opacity="0.8"></circle>
+            <!-- Planet sphere with clay hills clipped inside -->
+            <circle cx="320" cy="184" r="102" fill="url(#clayPlanet)"></circle>
+            <g clip-path="url(#planetClip)">
+              <!-- Soft clay craters -->
+              <ellipse cx="268" cy="134" rx="18" ry="10" fill="#4338CA" opacity="0.45"></ellipse>
+              <ellipse cx="378" cy="144" rx="14" ry="8" fill="#3730A3" opacity="0.4"></ellipse>
+              <!-- Sculpted rolling hills -->
+              <path d="M210 218 Q265 162 325 196 T435 190 L435 295 L210 295 Z" fill="url(#clayHill2)"></path>
+              <path d="M210 242 Q280 198 345 228 T435 218 L435 295 L210 295 Z" fill="url(#clayHill1)"></path>
+              <!-- Winding clay path -->
+              <path d="M312 204 Q326 232 308 260 T322 292" fill="none" stroke="#FDE68A" stroke-width="10" stroke-linecap="round" opacity="0.7"></path>
+              <!-- Sculpted clay trees on the hills -->
+              <g transform="translate(262,174)">
+                <rect x="-3" y="14" width="6" height="14" rx="3" fill="#92400E"></rect>
+                <circle cx="0" cy="8" r="14" fill="url(#treeTop)"></circle>
+                <circle cx="-5" cy="4" r="4" fill="#A7F3D0" opacity="0.5"></circle>
+              </g>
+              <g transform="translate(292,162)">
+                <rect x="-3" y="16" width="6" height="15" rx="3" fill="#78350F"></rect>
+                <circle cx="0" cy="7" r="16" fill="url(#treeTop)"></circle>
+                <circle cx="-6" cy="2" r="5" fill="#A7F3D0" opacity="0.5"></circle>
+              </g>
+              <g transform="translate(362,176)">
+                <rect x="-2.5" y="12" width="5" height="12" rx="2.5" fill="#92400E"></rect>
+                <circle cx="0" cy="6" r="12" fill="url(#treeTop)"></circle>
+              </g>
+              <!-- Tiny clay cottage -->
+              <rect x="326" y="182" width="20" height="15" rx="4" fill="#FEF3C7"></rect>
+              <path d="M322 184 L336 171 L350 184 Z" fill="#F97316"></path>
+              <circle cx="336" cy="190" r="3" fill="#7C2D12"></circle>
+            </g>
+            <!-- Rim highlight on planet -->
+            <circle cx="320" cy="184" r="102" fill="none" stroke="#C7D2FE" stroke-width="2" opacity="0.45"></circle>
+            <!-- Front orbital ring -->
+            <g transform="rotate(-16 320 184)">
+              <path d="M148 184 A172 44 0 0 0 492 184" fill="none" stroke="url(#ringGrad)" stroke-width="15" stroke-linecap="round"></path>
+              <path d="M168 187 A152 36 0 0 0 472 187" fill="none" stroke="#FFFFFF" stroke-width="2.5" opacity="0.55" stroke-linecap="round"></path>
+            </g>
+          </svg>

@@ -1,0 +1,98 @@
+<svg id="ag-iso-svg" viewBox="0 0 760 430" class="w-full h-full block transition-transform duration-state-change" xmlns="http://www.w3.org/2000/svg" aria-label="等距共享工作室大厅">
+            <defs>
+              <linearGradient id="hallWallL" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#F8FAFC"></stop>
+                <stop offset="100%" stop-color="#E2E8F0"></stop>
+              </linearGradient>
+              <linearGradient id="hallWallR" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#EEF2FF"></stop>
+                <stop offset="100%" stop-color="#E0E7FF"></stop>
+              </linearGradient>
+              <linearGradient id="hallFloor" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FFFFFF"></stop>
+                <stop offset="100%" stop-color="#F1F5F9"></stop>
+              </linearGradient>
+              <linearGradient id="windowGlow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#DBEAFE"></stop>
+                <stop offset="100%" stop-color="#EFF6FF"></stop>
+              </linearGradient>
+            </defs>
+
+            <!-- Isometric Studio Walls & Floor -->
+            <polygon points="380,26 720,145 720,270 380,152" fill="url(#hallWallR)"></polygon>
+            <polygon points="40,145 380,26 380,152 40,270" fill="url(#hallWallL)"></polygon>
+            <polygon points="380,152 720,270 380,404 40,270" fill="url(#hallFloor)" stroke="#CBD5E1" stroke-width="1.5"></polygon>
+
+            <!-- Floor-to-ceiling Windows on Left Wall -->
+            <polygon points="105,134 215,96 215,196 105,234" fill="url(#windowGlow)" stroke="#94A3B8" stroke-width="2"></polygon>
+            <line x1="160" y1="115" x2="160" y2="215" stroke="#CBD5E1" stroke-width="2"></line>
+            <polygon points="240,87 345,51 345,150 240,187" fill="url(#windowGlow)" stroke="#94A3B8" stroke-width="2"></polygon>
+            <line x1="292" y1="69" x2="292" y2="168" stroke="#CBD5E1" stroke-width="2"></line>
+
+            <!-- Potted Plants in Corners -->
+            <g transform="translate(88,246)">
+              <ellipse cx="0" cy="14" rx="14" ry="7" fill="#CBD5E1" opacity="0.5"></ellipse>
+              <path d="M-10,0 L10,0 L7,14 L-7,14 Z" fill="#F59E0B"></path>
+              <ellipse cx="-6" cy="-8" rx="9" ry="14" transform="rotate(-20 -6 -8)" fill="#10B981"></ellipse>
+              <ellipse cx="6" cy="-10" rx="8" ry="13" transform="rotate(20 6 -10)" fill="#059669"></ellipse>
+              <ellipse cx="0" cy="-16" rx="7" ry="14" fill="#34D399"></ellipse>
+            </g>
+            <g transform="translate(658,256)">
+              <ellipse cx="0" cy="14" rx="14" ry="7" fill="#CBD5E1" opacity="0.5"></ellipse>
+              <path d="M-10,0 L10,0 L7,14 L-7,14 Z" fill="#4F46E5"></path>
+              <ellipse cx="-5" cy="-9" rx="8" ry="13" transform="rotate(-18 -5 -9)" fill="#10B981"></ellipse>
+              <ellipse cx="6" cy="-8" rx="8" ry="12" transform="rotate(18 6 -8)" fill="#059669"></ellipse>
+            </g>
+
+            <!-- Desk 1: 论文写作桌 (Left-Center) -->
+            <g id="desk-paper" class="ag-desk-group cursor-pointer" data-desk="paper" transform="translate(215,248)">
+              <ellipse cx="0" cy="36" rx="68" ry="26" fill="#94A3B8" opacity="0.22"></ellipse>
+              <!-- Table Top (Isometric Diamond) -->
+              <polygon points="0,-16 64,10 0,36 -64,10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2.5"></polygon>
+              <polygon points="-64,10 0,36 0,46 -64,20" fill="#E2E8F0"></polygon>
+              <polygon points="64,10 0,36 0,46 64,20" fill="#CBD5E1"></polygon>
+              <!-- Monitors & Characters -->
+              <rect x="-24" y="-8" width="16" height="11" rx="2" fill="#312E81"></rect>
+              <rect x="10" y="2" width="16" height="11" rx="2" fill="#4F46E5"></rect>
+              <!-- Character 1 -->
+              <circle cx="-36" cy="-14" r="9" fill="#FDE68A" stroke="#0F172A" stroke-width="1.5"></circle>
+              <path d="M-44,-2 C-44,-8 -28,-8 -28,-2" fill="#4F46E5"></path>
+              <!-- Character 2 -->
+              <circle cx="34" cy="-8" r="9" fill="#FED7AA" stroke="#0F172A" stroke-width="1.5"></circle>
+              <path d="M26,4 C26,-2 42,-2 42,4" fill="#059669"></path>
+              <!-- Character 3 -->
+              <circle cx="0" cy="-28" r="9" fill="#E0E7FF" stroke="#0F172A" stroke-width="1.5"></circle>
+              <rect x="-34" y="48" width="68" height="20" rx="10" fill="#4F46E5"></rect>
+              <text x="0" y="62" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="600">论文写作</text>
+            </g>
+
+            <!-- Desk 2: 视觉设计桌 (Center-Top, Full 4/4) -->
+            <g id="desk-design" class="ag-desk-group cursor-pointer" data-desk="design" transform="translate(390,192)">
+              <ellipse cx="0" cy="36" rx="68" ry="26" fill="#94A3B8" opacity="0.22"></ellipse>
+              <polygon points="0,-16 64,10 0,36 -64,10" fill="#FEF3C7" stroke="#D97706" stroke-width="2"></polygon>
+              <polygon points="-64,10 0,36 0,46 -64,20" fill="#FDE68A"></polygon>
+              <polygon points="64,10 0,36 0,46 64,20" fill="#F59E0B"></polygon>
+              <rect x="-20" y="-6" width="18" height="12" rx="2" fill="#0F172A"></rect>
+              <rect x="8" y="-2" width="18" height="12" rx="2" fill="#4F46E5"></rect>
+              <!-- 4 Seated Characters -->
+              <circle cx="-36" cy="-14" r="8.5" fill="#FDBA74" stroke="#0F172A" stroke-width="1.5"></circle>
+              <circle cx="36" cy="-10" r="8.5" fill="#A5B4FC" stroke="#0F172A" stroke-width="1.5"></circle>
+              <circle cx="0" cy="-28" r="8.5" fill="#FDE68A" stroke="#0F172A" stroke-width="1.5"></circle>
+              <circle cx="0" cy="24" r="8.5" fill="#6EE7B7" stroke="#0F172A" stroke-width="1.5"></circle>
+              <rect x="-36" y="48" width="72" height="20" rx="10" fill="#B45309"></rect>
+              <text x="0" y="62" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="600">视觉设计</text>
+            </g>
+
+            <!-- Desk 3: 编程开发桌 (Right-Center, 2/4) -->
+            <g id="desk-code" class="ag-desk-group cursor-pointer" data-desk="code" transform="translate(530,272)">
+              <ellipse cx="0" cy="36" rx="68" ry="26" fill="#94A3B8" opacity="0.22"></ellipse>
+              <polygon points="0,-16 64,10 0,36 -64,10" fill="#FFFFFF" stroke="#64748B" stroke-width="2"></polygon>
+              <polygon points="-64,10 0,36 0,46 -64,20" fill="#E2E8F0"></polygon>
+              <polygon points="64,10 0,36 0,46 64,20" fill="#CBD5E1"></polygon>
+              <rect x="-22" y="-8" width="18" height="12" rx="2" fill="#0F172A"></rect>
+              <circle cx="-34" cy="-14" r="8.5" fill="#C7D2FE" stroke="#0F172A" stroke-width="1.5"></circle>
+              <circle cx="32" cy="-10" r="8.5" fill="#FDE68A" stroke="#0F172A" stroke-width="1.5"></circle>
+              <rect x="-34" y="48" width="68" height="20" rx="10" fill="#0F172A"></rect>
+              <text x="0" y="62" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="600">编程开发</text>
+            </g>
+          </svg>

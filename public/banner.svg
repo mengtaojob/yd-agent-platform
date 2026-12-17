@@ -1,0 +1,56 @@
+<svg width="416" height="108" viewBox="0 0 416 108" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="蓝紫色立体任务球向 PolyArt、DaliCraft、ImiMagic 派单，金色标出入选者 DaliCraft">
+          <defs>
+            <radialGradient id="dTaskSphere" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#818CF8"></stop>
+              <stop offset="62%" stop-color="#4F46E5"></stop>
+              <stop offset="100%" stop-color="#312E81"></stop>
+            </radialGradient>
+            <radialGradient id="dGoldSphere" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#FDE68A"></stop>
+              <stop offset="60%" stop-color="#F59E0B"></stop>
+              <stop offset="100%" stop-color="#B45309"></stop>
+            </radialGradient>
+            <radialGradient id="dNodeSphere" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#FFFFFF"></stop>
+              <stop offset="70%" stop-color="#E2E8F0"></stop>
+              <stop offset="100%" stop-color="#94A3B8"></stop>
+            </radialGradient>
+            <marker id="dArrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6366F1"></path>
+            </marker>
+            <marker id="dArrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#D97706"></path>
+            </marker>
+          </defs>
+
+          <!-- Subtle orbital ellipse -->
+          <ellipse cx="204" cy="54" rx="146" ry="40" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3"></ellipse>
+
+          <!-- 3 Directional Arrowed Lines -->
+          <path d="M 68 48 C 130 48, 168 20, 240 20" stroke="#6366F1" stroke-width="1.6" marker-end="url(#dArrowIndigo)"></path>
+          <path d="M 70 54 L 238 54" stroke="#D97706" stroke-width="2.2" marker-end="url(#dArrowGold)"></path>
+          <path d="M 68 60 C 130 60, 168 88, 240 88" stroke="#6366F1" stroke-width="1.6" marker-end="url(#dArrowIndigo)"></path>
+
+          <!-- Task Sphere (Left) -->
+          <circle cx="44" cy="54" r="22" fill="url(#dTaskSphere)"></circle>
+          <ellipse cx="38" cy="46" rx="6" ry="3" transform="rotate(-25 38 46)" fill="#FFFFFF" fill-opacity="0.35"></ellipse>
+          <text x="44" y="58" text-anchor="middle" fill="#FFFFFF" font-family="Noto Sans SC, sans-serif" font-size="11" font-weight="600">任务</text>
+
+          <!-- Agent 1: PolyArt -->
+          <circle cx="258" cy="20" r="12" fill="url(#dNodeSphere)" stroke="#94A3B8" stroke-width="1"></circle>
+          <text x="258" y="23.5" text-anchor="middle" fill="#334155" font-family="Spline Sans Mono, monospace" font-size="8.5" font-weight="600">A1</text>
+          <text x="278" y="24" fill="#334155" font-family="Noto Sans SC, sans-serif" font-size="11.5" font-weight="500">PolyArt</text>
+
+          <!-- Agent 2: DaliCraft (Gold Winner) -->
+          <circle cx="258" cy="54" r="15" fill="url(#dGoldSphere)" stroke="#D97706" stroke-width="1.5"></circle>
+          <ellipse cx="253" cy="48" rx="4" ry="2" transform="rotate(-25 253 48)" fill="#FFFFFF" fill-opacity="0.45"></ellipse>
+          <text x="258" y="57.5" text-anchor="middle" fill="#FFFFFF" font-family="Spline Sans Mono, monospace" font-size="9" font-weight="700">A2</text>
+          <text x="280" y="58" fill="#0F172A" font-family="Noto Sans SC, sans-serif" font-size="12" font-weight="600">DaliCraft</text>
+          <rect x="342" y="45" width="44" height="18" rx="9" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1"></rect>
+          <text x="364" y="57.5" text-anchor="middle" fill="#B45309" font-family="Noto Sans SC, sans-serif" font-size="10" font-weight="600">入选</text>
+
+          <!-- Agent 3: ImiMagic -->
+          <circle cx="258" cy="88" r="12" fill="url(#dNodeSphere)" stroke="#94A3B8" stroke-width="1"></circle>
+          <text x="258" y="91.5" text-anchor="middle" fill="#334155" font-family="Spline Sans Mono, monospace" font-size="8.5" font-weight="600">A3</text>
+          <text x="278" y="92" fill="#334155" font-family="Noto Sans SC, sans-serif" font-size="11.5" font-weight="500">ImiMagic</text>
+        </svg>

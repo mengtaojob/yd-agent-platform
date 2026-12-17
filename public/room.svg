@@ -1,0 +1,39 @@
+<svg id="ai-office-svg" viewBox="0 0 640 380" class="w-full h-auto block rounded-md" xmlns="http://www.w3.org/2000/svg" aria-label="独立办公室等距工作室">
+            <rect id="ai-bg-rect" width="640" height="380" fill="#F8FAFC"></rect>
+            <!-- Walls & Floor -->
+            <polygon id="ai-wall-l" points="60,120 320,30 320,175 60,265" fill="#EFF2F7"></polygon>
+            <polygon id="ai-wall-r" points="320,30 580,120 580,265 320,175" fill="#EEF2FF"></polygon>
+            <polygon points="320,175 580,265 320,360 60,265" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"></polygon>
+
+            <!-- Window & Potted Plant -->
+            <polygon id="ai-win" points="115,122 225,84 225,180 115,218" fill="#DBEAFE" stroke="#94A3B8" stroke-width="2"></polygon>
+            <g transform="translate(115,248)">
+              <path d="M-11,0 L11,0 L8,16 L-8,16 Z" fill="#F59E0B"></path>
+              <ellipse cx="-5" cy="-10" rx="8" ry="15" transform="rotate(-18 -5 -10)" fill="#10B981"></ellipse>
+              <ellipse cx="6" cy="-9" rx="8" ry="14" transform="rotate(18 6 -9)" fill="#059669"></ellipse>
+            </g>
+
+            <!-- Bookshelf on Right Wall -->
+            <polygon points="440,95 520,123 520,210 440,182" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5"></polygon>
+            <line x1="440" y1="126" x2="520" y2="154" stroke="#94A3B8" stroke-width="1.5"></line>
+            <line x1="440" y1="156" x2="520" y2="184" stroke="#94A3B8" stroke-width="1.5"></line>
+            <rect x="454" y="106" width="12" height="18" fill="#4F46E5"></rect>
+            <rect x="470" y="112" width="12" height="18" fill="#F59E0B"></rect>
+
+            <!-- Achievement Wall Frame -->
+            <polygon points="348,74 414,97 414,142 348,119" fill="#FEF3C7" stroke="#D97706" stroke-width="2"></polygon>
+            <circle cx="381" cy="108" r="10" fill="#4F46E5"></circle>
+
+            <!-- Private Desk & Dual Monitors + Character -->
+            <g transform="translate(310,224)">
+              <ellipse cx="0" cy="30" rx="76" ry="28" fill="#94A3B8" opacity="0.24"></ellipse>
+              <polygon points="0,-18 72,8 0,34 -72,8" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2.5"></polygon>
+              <polygon points="-72,8 0,34 0,44 -72,18" fill="#E2E8F0"></polygon>
+              <polygon points="72,8 0,34 0,44 72,18" fill="#CBD5E1"></polygon>
+              <rect x="-26" y="-12" width="24" height="16" rx="2" fill="#0F172A"></rect>
+              <rect x="4" y="-8" width="24" height="16" rx="2" fill="#4F46E5"></rect>
+              <!-- Character -->
+              <circle cx="0" cy="-32" r="12" fill="#FDE68A" stroke="#0F172A" stroke-width="1.6"></circle>
+              <path d="M-12,-14 C-12,-22 12,-22 12,-14" fill="#4F46E5"></path>
+            </g>
+          </svg>
