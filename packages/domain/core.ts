@@ -1,0 +1,44 @@
+import {randomUUID} from 'node:crypto'
+import {seed,U,base,bj,names,type State,type Task,type Row} from './model'
+export function check(ok:unknown,msg='状态已变化或无操作权限'):asserts ok{if(!ok)throw Error(msg)}
+export function str(v:any,n=280):string{check(typeof v==='string'&&v.trim()&&v.length<=n,'请检查必填内容或长度');return v.trim()}
+export function get(s:State,id:string){const u=s.users.find(x=>x.id===id);check(u,'用户不存在');return u}
+export function note(s:State,user:string,kind:string,title:string,url:string){if(kind!=='社区'||get(s,user).alerts)s.notes.unshift({user,kind,title,url,id:randomUUID(),at:s.now,read:false})}
+export function audit(s:State,text:string){s.audit.push({text,at:s.now,trace:randomUUID()})}
+export function event(s:State,t:Task,text:string,status?:string){if(status)t.status=status;t.events.push({text,at:s.now,status:t.status,seq:t.events.length+1,trace:randomUUID()})}
+export function enqueue(s:State,type:string,data:Row,delay=0){
+ const key=[type,data.id,data.i,data.agent,data.try,data.v,data.token].filter(x=>x!=null).join(':')
+ if(!s.jobs.some(x=>x.key===key))s.jobs.push({key,type,...data,due:Date.now()+delay,status:delay?'待重试':'等待',delivery:0,lease:0})
+}
+export function initial(scene:string):State{
+ const full=scene==='快照',s=seed(full);s.scene=scene;s.mode=scene==='本机链'?'EVM':'SIM';s.rev=1;s.speed=0;s.epoch=Date.now();s.moves=[];s.seq=0;s.generation=randomUUID().slice(0,8)
+ s.rooms=['论文写作','视觉设计','编程开发'].map((name,i)=>({id:['paper','art','code'][i],name,seats:[['paper','j1','j2'],['momo','lens','vector','neo'],['vip','j3']][i],queue:[],chat:[]}))
+ for(const u of s.users){u.guests=[];u.settled=Array.from({length:u.growth},(_,i)=>'archive-'+i);u.flags=[]}
+ s.agents.slice(3,6).forEach((a,i)=>a.sampleText=['让每一次链上协作，都从清晰可读的价值叙事开始。','function settleBounty(uint256 id) external onlyEscrow','7 日 TVL 追踪样本  18.0 → 21.3 M'][i])
+ s.posts=['用 DaliCraft 做一只黏土橘猫','PolyArt 水彩童书风格，如何保持笔触透气感','关于 YIP-007 超时重试上限的讨论'].map((text,i)=>({text,id:['cat','water','dao'][i],owner:['neo','momo','ops'][i],topic:['作品分享','水彩教程','DAO治理'][i],agent:['dali','poly'][i],url:['/dali.webp','/poly.webp'][i],base:[36,24,19][i],likes:[],saved:[],comments:i?[]:[{user:'momo',text:'花园的逆光和黏土质感很自然。'},{user:'lens',text:'喜欢前景花丛的虚化。'}]}))
+ if(full){
+ const [,cat,icon]=s.tasks
+ cat.rank=['poly','dali','imi','bud','pixel','render'].map((id,i)=>({id,score:[84,80,77,74][i],result:i<3?'获派':i===3?'候补':'剔除',reason:['','','','历史候补','缺 fun','无余量'][i],tags:s.agents.find(a=>a.id===id)?.tags.join(', ')}))
+ icon.spec='可编辑 SVG 源文件与透明 PNG';cat.strategy=true;cat.vault='已足额赎回'
+ s.cases.push({id:'DIS-1023',task:icon.id,author:'vector',owner:'mint',jury:['j1','j2','j3','j4','j5'],round:1,amount:icon.amount,proofs:['发布者 · SVG 嵌入位图，缺可编辑路径','作者 · 已提交 PNG 与 SVG 文件'],spec:icon.spec,votes:{j1:0,j2:0,j3:1},until:base+48*36e5,status:'争议冻结',hist:true})
+ for(const [i,t] of s.tasks.slice(0,4).entries()){
+ t.lockId='SIM-历史-'+t.id
+ if(i===3)t.receipt='SIM-退款-1022'
+ function line(from:string,to:string,kind:string,at:number,n=t.amount,coin='USDC'){s.ledger.push({id:t.id,n,from,to,coin,kind,at,tx:t.lockId,seq:s.ledger.length+1})}
+ line('mint',t.id,'托管',t.created)
+ if(i===1)line(t.id,'neo','放款',base-6818e3)
+ if(i===2)line('mint','dao','争议费',base-8100e3,5,'YD')
+ if(i===3)line(t.id,'mint','退款',base-7200e3)
+ }
+ s.rewards.push({user:'mint',key:'任务 YD-1024',amount:10,status:'待领取'},{user:'neo',key:'上架 dali',amount:20,status:'待领取'})
+ ;['作品推荐 · Neo Studio 发布了新动态','YIP-007 投票提醒','历史事件 · YD-1024 结算放款完成','历史事件 · YD-1024 已交稿','历史事件 · 争议冻结 DIS-1023'].forEach((title,i)=>s.notes.push({id:String(i),title,user:'mint',kind:['社区','治理','资金','任务','资金'][i],read:i>2,at:base-[2400,3600,6818,7049,8100][i]*1000,url:['/community/posts/cat','/dao','/tasks/YD-1024/receipt','/tasks/YD-1024/review','/dao/cases/DIS-1023'][i]}))
+ }
+ s.reserve=1000000-s.pool-s.dao-s.users.reduce((n,u)=>n+u.yd,0)
+ return s
+}
+export function snapshot(s:State,me:string,disconnected=false):State{
+ const u=get(s,me),mine=(x:Row)=>x.user===me,ops=me==='ops'
+ const tasks=s.tasks.filter(t=>t.public||t.owner===me||t.slots.some(x=>s.agents.find(a=>a.id===x.id)?.owner===me)).map(t=>t.owner===me?t:{...t,file:undefined})
+ const ids=new Set(tasks.map(t=>t.id))
+ return {...s,me,disconnected,address:s.addresses?.[me]||'SIM-'+me,addresses:undefined,secret:undefined,moves:[],users:s.users.map(x=>x===u?x:{id:x.id,name:x.name}),visiting:s.users.filter(x=>x.guests.includes(me)).map(x=>x.id),jobs:ops?s.jobs:[],audit:ops?s.audit:[],runs:s.runs.filter(mine),tasks,agents:s.agents.filter(a=>a.status==='已上架'||a.owner===me||tasks.some(t=>t.slots.some(x=>x.id===a.id)||t.rank.some(x=>x.id===a.id))||s.hires.some(h=>mine(h)&&h.id===a.id)).map(a=>a.owner===me?a:{...a,endpoint:undefined,archive:undefined,rounds:undefined}),hires:s.hires.filter(mine),ledger:s.ledger.filter(r=>r.from===me||r.to===me||ids.has(r.id)&&tasks.some(t=>t.id===r.id&&t.owner===me)).sort((a,b)=>b.at-a.at||b.seq-a.seq),notes:s.notes.filter(mine),rewards:s.rewards.filter(mine),rooms:s.rooms.map(r=>({...r,queue:r.queue.filter((x:string)=>x===me),chat:r.seats.includes(me)?r.chat:[]}))}
+}

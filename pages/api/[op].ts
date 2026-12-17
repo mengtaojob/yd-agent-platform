@@ -1,0 +1,48 @@
+import type {NextApiRequest,NextApiResponse} from 'next'
+import {randomUUID,createHash} from 'node:crypto'
+import {one,sql,read,tx,blocked,chain,reset,save} from '../../packages/storage/db'
+import {check,get,snapshot} from '../../packages/domain/core'
+import {call} from '../../packages/agent-sdk/gateway'
+import {command,endpoint} from '../../packages/domain/actions'
+import type {Row} from '../../packages/domain/model'
+export default async function api(req:NextApiRequest,res:NextApiResponse){
+ const trace=randomUUID(),op=String(req.query.op),d=req.body??{},key=req.headers['idempotency-key']
+ res.setHeader('Cache-Control','no-store')
+ try{
+ check(/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||/^localhost:\d+$/.test(req.headers.host||''),'仅限本机')
+ check(!req.headers.origin||req.headers.origin==='http://'+req.headers.host,'来源不符')
+ check(op==='state'?req.method==='GET':req.method==='POST'&&typeof key==='string'&&key.length>0&&key.length<=128&&req.headers['content-type']?.startsWith('application/json'),'缺少幂等键或方法不符')
+ let sid=req.cookies.yd||''
+ if(!one('SELECT id FROM sessions WHERE id=?',sid)){sid=randomUUID();sql('INSERT INTO sessions(id,user,scene) VALUES(?,?,?)',sid,'mint',chain?'本机链':'快照');res.setHeader('Set-Cookie','yd='+sid+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800')}
+ const session=()=>one('SELECT * FROM sessions WHERE id=?',sid)!
+ check(!op.startsWith('_'))
+ let sample=''
+ if(op==='probe'){
+ const port=endpoint(d.endpoint),b={traceId:trace,attempt:1,input:{prompt:d.sample}}
+ sample=JSON.stringify({request:b,response:await call(port,d.endpoint.split('/').pop(),b)})
+ }
+ const result=tx(()=>{
+ let {user,scene,disconnected}=session(),s=read(scene)
+ if(op==='state')return {}
+ if(op==='probe')return {sample}
+ const scope=[scene,s.generation,user,sid].join('/'),hash=createHash('sha256').update(op+JSON.stringify(d)).digest('hex'),prior=one('SELECT * FROM commands WHERE scope=? AND key=?',scope,key)
+ if(prior){check(prior.hash===hash,'幂等键冲突');return JSON.parse(prior.result)}
+ check(!blocked(scene),'正在等待链上确认')
+ let result:Row={}
+ if(op==='switch'){get(s,d.who);sql('UPDATE sessions SET user=?,disconnected=0 WHERE id=?',d.who,sid)}
+ else if(op==='scene'){check(!chain&&['快照','从发布开始','故障演练'].includes(d.scene));sql('UPDATE sessions SET scene=? WHERE id=?',d.scene,sid)}
+ else if(op==='connect')sql('UPDATE sessions SET disconnected=1-disconnected WHERE id=?',sid)
+ else if(op==='reset'){check(d.confirm===true);reset(scene)}
+ else{
+ check(!disconnected||!['authorize','lock','accept','claim','hire','dispute','judge','yield'].includes(op),'请在钱包连接演示账户')
+ result=command(s,user,op,d)
+ save(s)
+ }
+ sql('INSERT INTO commands VALUES(?,?,?,?)',scope,key,hash,JSON.stringify(result));return result
+ })
+ const {user,scene,disconnected}=session()
+ const state=tx(()=>snapshot(read(scene),user,!!disconnected))
+ if(user==='ops')state.online=one('SELECT count(*) n FROM workers WHERE at>?',Date.now()-5000)?.n
+ res.json({...result,state})
+ }catch(e:any){const message=e.message||'操作失败';res.status(message.includes('权限')?403:409).json({code:'YD_REJECTED',message,retry:message.includes('等待'),trace})}
+}
