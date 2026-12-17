@@ -155,7 +155,19 @@ export function Finance() {
         <div className="row">
           <Badge text={c.status} />
           <Link to={'/tasks/' + c.task + '/dispute'}>缴费回放</Link>
-          <Link to="/me">切换仲裁身份</Link>
+          <label>
+            切换仲裁身份{' '}
+            <select value={s.me} onChange={(e) => act('switch', { who: e.target.value })}>
+              {s.users.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {s.tasks.find((t) => t.id === c.task)?.receipt && (
+            <Link to={'/tasks/' + c.task + '/receipt'}>裁决执行回执</Link>
+          )}
         </div>
         <p>
           已缴 5 YD · 涉案 {money(c.amount)} USDC · 投票截止 {bj(c.until)} · 快照 50 YD，5 人中任一选项满
@@ -329,9 +341,69 @@ export function Finance() {
               <Link to="/wallet/rewards">查看激励</Link>
             </section>
           </div>
+          {!hidden && (
+            <div className="pair">
+              <div className="card">
+                <h3>收入分类 · 已计入可用余额</h3>
+                {['放款', '雇佣', '策略收益'].map((k) => (
+                  <div className="between" key={k}>
+                    <span>{k === '放款' ? '竞稿收入' : k === '雇佣' ? '定向服务收入' : k}</span>
+                    <b className="num">
+                      {money(
+                        s.ledger
+                          .filter((r) => r.to === s.me && r.kind === k)
+                          .reduce((n, r) => n + r.n, 0),
+                      )}{' '}
+                      USDC
+                    </b>
+                  </div>
+                ))}
+              </div>
+              <div className="card">
+                <h3>可用余额变化 · 最近 8 笔 USDC</h3>
+                <Trend />
+              </div>
+            </div>
+          )}
           {!hidden && ledger}
         </>
       )}
+    </>
+  )
+}
+function Trend() {
+  const { s, u } = useUI()
+  let v = u.usdc
+  const values = [v]
+  for (const item of s.ledger
+    .filter((r) => r.coin === 'USDC' && (r.from === s.me || r.to === s.me))
+    .slice(0, 8)) {
+    v += item.from === s.me ? item.n : -item.n
+    values.unshift(v)
+  }
+  if (values.length === 1) return <p>尚无余额变化</p>
+  const lo = Math.min(...values),
+    hi = Math.max(...values)
+  return (
+    <>
+      <svg viewBox="0 0 400 68" role="img">
+        <title>可用余额变化 {values.map(money).join(' → ')}</title>
+        <polyline
+          fill="none"
+          stroke="#4f46e5"
+          strokeWidth="3"
+          points={values
+            .map(
+              (n, i) =>
+                5 + (i * 390) / (values.length - 1) + ',' + (62 - (55 * (n - lo)) / (hi - lo || 1)),
+            )
+            .join(' ')}
+        />
+      </svg>
+      <div className="between">
+        <small>期初 {money(v)}</small>
+        <small>当前 {money(u.usdc)}</small>
+      </div>
     </>
   )
 }

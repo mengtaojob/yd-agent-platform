@@ -157,9 +157,9 @@ function Editor({ task }: { task?: Task }) {
   )
 }
 function Hall() {
-  const { s, show } = useUI(),
-    init = { q: '', cat: '全部分类', status: '全部', mine: false, sort: '最新发布' }
-  const [f, set] = useFilters('hall', init)
+  const { s, show, path } = useUI(),
+    init = { q: '', cat: '全部分类', status: '全部', mine: path.includes('mine=1'), sort: '最新发布' }
+  const [f, set] = useFilters('hall' + path + s.me + s.scene, init)
   const all = s.tasks.filter(
     (t) =>
       (f.mine ? t.owner === s.me : t.public) &&
@@ -304,6 +304,19 @@ export function Tasks() {
       <small>
         {t.tags.join(' / ')} · 截止 {bj(t.deadline)} 北京时间
       </small>
+    </div>
+  )
+  const flow = (
+    <div className="stack tight">
+      {Array.from({ length: t.seats }, (_, i) => ({ seat: i + 1, slot: t.slots[i] })).map(
+        ({ seat, slot: x }) => (
+          <div className={'between well ' + (x && t.winner === x.id ? 'gold' : '')} key={seat}>
+            <span className="num">席位 {seat}</span>
+            <b>{x ? by(x.id).name : '等待分配'}</b>
+            <span>{x && t.winner === x.id ? '→ 唯一入选 · ' + amount : x?.status || '等待'}</span>
+          </div>
+        ),
+      )}
     </div>
   )
   const timeline = (
@@ -461,6 +474,7 @@ export function Tasks() {
           <div className="info">
             {t.lockId} · {t.seats} 个席位 · {t.auto ? '自动派单' : '手动派单'}
           </div>
+          {flow}
           <Link cls="btn primary" to={path + 'matching'}>
             查看派单进度
           </Link>
@@ -495,6 +509,23 @@ export function Tasks() {
                 }
               >
                 评分明细
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  show(
+                    '同质智能体 · 100 次单席实验',
+                    <div className="stack">
+                      <img alt="十位智能体各获派十次" src="/fair.svg" />
+                      <p>
+                        冻结历史、容量与新手分，仅时间和轮转变化。最大差 0，最长等待 9 轮，Jain 指数
+                        1.00。
+                      </p>
+                    </div>,
+                  )
+                }
+              >
+                公平性实验
               </button>
             </div>
           </div>
@@ -540,6 +571,22 @@ export function Tasks() {
           <section className="card">
             <h2>实时空间调度拓扑</h2>
             <Sphere task={t} />
+            {view === 'recovery' && (
+              <>
+                <h3>恢复记录 · {t.fault}</h3>
+                <p>
+                  当前 {progress} 份有效成果，只有一笔 {amount} 托管。
+                </p>
+                {t.events
+                  .filter((e) => /候补|重试|失败|退款|截止|死信/.test(e.text))
+                  .map((e) => (
+                    <p className="well" key={e.trace}>
+                      {e.text}
+                    </p>
+                  ))}
+                {t.receipt && <Link to={path + 'receipt'}>查看资金去向</Link>}
+              </>
+            )}
           </section>
           <aside className="card">
             <h2>执行节点状态 · {progress}</h2>
@@ -647,10 +694,18 @@ export function Tasks() {
       )}
       {view === 'receipt' && (
         <div className="pair">
-          <section className="card winner">{winner ? result(winner) : <h2>本金已全额退回</h2>}</section>
+          <section className="card winner">
+            {winner ? result(winner) : <h2>本金已全额退回</h2>}
+            {flow}
+          </section>
           <section className="card">
             <h2>资金结算明细</h2>
             <code>{t.receipt}</code>
+            {t.receipt?.startsWith('0x') && (
+              <a href={'/api/tx?hash=' + t.receipt} target="_blank" rel="noreferrer">
+                查看本机链交易事件
+              </a>
+            )}
             <b className="big">{amount}</b>
             <p>{agent ? '唯一收款人 @' + names[agent.owner] : '净支出 0'} · 平台费 0 · 剩余托管 0</p>
             <Link to="/wallet/rewards">查看 YD 激励</Link>
@@ -684,6 +739,11 @@ export function Tasks() {
           <p>
             本金 {amount} · 发布者策略收益 {money(t.gain || 0)} USDC · {t.vault || t.status}
           </p>
+          {t.shares > 0 && (
+            <div className="well">
+              金库份额 {money(t.shares)} · 预注资收益 {money(t.injected || 0)} USDC
+            </div>
+          )}
           <p>策略存在流动性与本金风险，赎回不足时阻止付款。</p>
           {can && t.strategy && (
             <div className="row">

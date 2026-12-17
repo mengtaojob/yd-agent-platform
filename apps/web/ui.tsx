@@ -35,7 +35,13 @@ export function Link({ to, children, cls = 'btn' }: { to: string; children: Reac
 export function Dialog({ data, close }: { data: Row; close: () => void }) {
   const d = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    d.current?.showModal()
+    const previous = document.activeElement
+    const dialog = d.current
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (previous instanceof HTMLElement) previous.focus()
+    }
   }, [])
   return (
     <dialog ref={d} onCancel={close}>

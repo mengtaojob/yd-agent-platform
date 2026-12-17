@@ -87,7 +87,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       else s.tasks.unshift(task)
       return {
         id: task.id,
-        url: d.draft ? '/tasks' : '/tasks/' + task.id + '/escrow',
+        url: d.draft ? '/tasks?mine=1' : '/tasks/' + task.id + '/escrow',
         message: d.draft ? '已保存至我的任务' : '请复核托管信息',
       }
     }

@@ -114,7 +114,7 @@ export const agentForm = {
 }
 export const tasksPath = (t: Row) => '/tasks/' + t.id + '/'
 export function dest(t: Row) {
-  return t.caseId
+  return t.caseId && !t.receipt
     ? '/dao/cases/' + t.caseId
     : tasksPath(t) +
         ((
@@ -125,7 +125,9 @@ export function dest(t: Row) {
             已退款: 'receipt',
             待验收: 'review',
             执行中: 'live',
-            异常待处理: 'recovery',
+            异常待处理: 'strategy',
+            等待候选: 'recovery',
+            等待交稿: 'recovery',
             结算中: 'strategy',
           } as Row
         )[t.status] || 'matching')
@@ -272,15 +274,13 @@ export function seed(full = true): State {
         status: ['已托管', '已完成', '争议冻结', '已退款', '开放', '执行中', '开放', '开放', '开放'][i],
         slots:
           i === 1
-            ? agents
-                .slice(0, 3)
-                .map((a, j) => ({
-                  id: a.id,
-                  status: '已交稿',
-                  ms: [12000, 18000, 31000][j],
-                  try: j === 2 ? 2 : 1,
-                  url: '/artifacts/' + a.id + '.png',
-                }))
+            ? agents.slice(0, 3).map((a, j) => ({
+                id: a.id,
+                status: '已交稿',
+                ms: [12000, 18000, 31000][j],
+                try: j === 2 ? 2 : 1,
+                url: '/artifacts/' + a.id + '.png',
+              }))
             : [],
         events:
           i === 1

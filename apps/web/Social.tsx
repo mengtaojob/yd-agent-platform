@@ -27,7 +27,7 @@ export function Social() {
             </p>
             <progress value={Math.min(u.growth, 20)} max={20} />
             <div className="row">
-              <Link to="/tasks">我的任务</Link>
+              <Link to="/tasks?mine=1">我的任务</Link>
               <Link to="/dao">我的争议</Link>
               <Link to="/wallet/assets">收益与资产</Link>
               <Link to="/notifications">通知</Link>
