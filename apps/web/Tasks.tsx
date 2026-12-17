@@ -251,7 +251,7 @@ function Hall() {
             <h3>{t.title}</h3>
             <p>
               {t.cat} · {t.tags.join(' / ')} · {t.priority} ·{' '}
-              {t.slots.filter((x) => x.url || x.text).length}/{t.seats} 交稿
+              {t.slots.filter((x) => x.url || x.text || x.hidden).length}/{t.seats} 交稿
             </p>
             <small>
               发布 {bj(t.created)} · 截止 {bj(t.deadline)}
@@ -308,7 +308,7 @@ export function Tasks() {
     path = tasksPath(t),
     amount = money(t.amount) + ' USDC',
     by = (id: string) => s.agents.find((a) => a.id === id)!,
-    valid = t.slots.filter((x) => x.url || x.text),
+    valid = t.slots.filter((x) => x.url || x.text || x.hidden),
     chosen = t.winner || choice,
     agent = by(chosen),
     winner = valid.find((x) => x.id === chosen),
@@ -369,40 +369,50 @@ export function Tasks() {
     (view === 'review' && !['待验收', '已完成', '争议冻结', '待补交', '结算中'].includes(t.status))
   )
     return <Link to={dest(t)}>该步骤暂不可用 · 返回{t.status}</Link>
-  const result = (x: Row) => (
-    <>
-      {x.url && (
-        <button
-          type="button"
-          className="art"
-          onClick={() => show(by(x.id).name, <img className="full" src={x.url} alt="交付原图" />)}
-        >
-          <img className="full" alt={by(x.id).name} src={x.url} />
-        </button>
-      )}
-      <h3>
-        {by(x.id).name} · @{names[by(x.id).owner]}
-      </h3>
-      <p>{x.text || 'Stitch 预置样例 · 1920×1080 PNG'}</p>
-      <div className="row">
-        <small>
-          {x.ms} ms · 重试 {x.try - 1} 次
-        </small>
-        <a href={x.url || 'data:text/plain;charset=utf-8,' + encodeURIComponent(x.text)} download>
-          下载
-        </a>
-        <button
-          type="button"
-          className="link"
-          onClick={() =>
-            navigator.clipboard.writeText(x.text || location.origin + x.url).then(() => toast('已复制'))
-          }
-        >
-          复制
-        </button>
-      </div>
-    </>
-  )
+  const result = (x: Row) =>
+    x.hidden ? (
+      <>
+        <h3>
+          {by(x.id).name} · @{names[by(x.id).owner]}
+        </h3>
+        <p>交付已记录，作者尚未公开作品。</p>
+      </>
+    ) : (
+      <>
+        {x.url && (
+          <button
+            type="button"
+            className="art"
+            onClick={() => show(by(x.id).name, <img className="full" src={x.url} alt="交付原图" />)}
+          >
+            <img className="full" alt={by(x.id).name} src={x.url} />
+          </button>
+        )}
+        <h3>
+          {by(x.id).name} · @{names[by(x.id).owner]}
+        </h3>
+        <p>{x.text || 'Stitch 预置样例 · 1920×1080 PNG'}</p>
+        <div className="row">
+          <small>
+            {x.ms} ms · 重试 {x.try - 1} 次
+          </small>
+          <a href={x.url || 'data:text/plain;charset=utf-8,' + encodeURIComponent(x.text)} download>
+            下载
+          </a>
+          <button
+            type="button"
+            className="link"
+            onClick={() =>
+              navigator.clipboard
+                .writeText(x.text || location.origin + x.url)
+                .then(() => toast('已复制'))
+            }
+          >
+            复制
+          </button>
+        </div>
+      </>
+    )
   return (
     <>
       <div className="row">

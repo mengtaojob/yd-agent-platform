@@ -194,6 +194,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         owner: me,
         id: token,
         topic: '作品分享',
+        work: work?.id,
         agent: work?.winner,
         url: work?.slots.find((x) => x.id === work.winner)?.url,
         base: 0,

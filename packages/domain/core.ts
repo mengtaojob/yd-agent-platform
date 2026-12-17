@@ -166,6 +166,11 @@ export function snapshot(s: State, me: string, disconnected = false): State {
   const u = get(s, me),
     mine = (x: Row) => x.user === me,
     ops = me === 'ops'
+  // 未上架的测试服务不能借候选快照公开。公开任务只展示进度，原稿由作者主动分享。
+  const visible = new Set(
+    s.agents.filter((a) => a.status === '已上架' || a.owner === me).map((a) => a.id),
+  )
+  const filterRank = (rows: Row[]) => rows.filter((x) => visible.has(x.id) || x.result === '获派')
   const tasks = s.tasks
     .filter(
       (t) =>
@@ -173,7 +178,25 @@ export function snapshot(s: State, me: string, disconnected = false): State {
         t.owner === me ||
         t.slots.some((x) => s.agents.find((a) => a.id === x.id)?.owner === me),
     )
-    .map((t) => (t.owner === me ? t : { ...t, file: undefined }))
+    .map((t) => {
+      const c = s.cases.find((c) => c.task === t.id)
+      return {
+        ...t,
+        rank: filterRank(t.rank),
+        replacements: t.replacements?.map(filterRank),
+        file: t.owner === me ? t.file : undefined,
+        slots: t.slots.map((x) => {
+          const allowed =
+            t.hist ||
+            t.owner === me ||
+            s.agents.find((a) => a.id === x.id)?.owner === me ||
+            (c?.choice === x.id && c?.jury.includes(me)) ||
+            s.posts.some((p) => p.work === t.id && p.agent === x.id)
+          if (allowed) return x
+          return { ...x, hidden: !!(x.url || x.text), url: undefined, text: undefined }
+        }),
+      }
+    })
   const ids = new Set(tasks.map((t) => t.id))
   return {
     ...s,
@@ -185,7 +208,12 @@ export function snapshot(s: State, me: string, disconnected = false): State {
     moves: [],
     users: s.users.map((x) => (x === u ? x : { id: x.id, name: x.name })),
     visiting: s.users.filter((x) => x.guests.includes(me)).map((x) => x.id),
-    jobs: ops ? s.jobs : [],
+    cases: s.cases.map((c) =>
+      c.hist || [c.owner, c.author, ...c.jury].includes(me)
+        ? c
+        : { ...c, proofs: ['案件材料仅当事双方和本案仲裁员可见'] },
+    ),
+    jobs: ops ? s.jobs.map(({ q, prompt, ...job }) => job) : [],
     audit: ops ? s.audit : [],
     runs: s.runs.filter(mine),
     tasks,
@@ -198,7 +226,17 @@ export function snapshot(s: State, me: string, disconnected = false): State {
           s.hires.some((h) => mine(h) && h.id === a.id),
       )
       .map((a) =>
-        a.owner === me ? a : { ...a, endpoint: undefined, archive: undefined, rounds: undefined },
+        a.owner === me
+          ? a
+          : {
+              ...a,
+              endpoint: undefined,
+              archive: undefined,
+              rounds: undefined,
+              sample: undefined,
+              input: undefined,
+              output: undefined,
+            },
       ),
     hires: s.hires.filter(mine),
     ledger: s.ledger

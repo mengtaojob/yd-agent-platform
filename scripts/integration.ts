@@ -15,12 +15,13 @@ assert(process.env.YD_ISOLATED === 'yes', '仅允许在隔离测试服务运行'
 await api('reset', { confirm: true })
 await other.api()
 await other.api('scene', { scene: '从发布开始' })
-await other.api('switch', { who: 'paper' })
+await other.api('switch', { who: 'low' })
 const me = (s: State) => s.users.find((x) => x.id === s.me)!
 await who('clay')
 const { id: agent } = await api('register', { ...agentForm, price: 0 })
 const a = (s: State) => s.agents.find((x) => x.id === agent)!
 await until((s) => a(s).status === '评测失败')
+assert(!(await other.api()).state.agents.some((a) => a.id === agent))
 await api('publish', { id: agent }, 403)
 await api('repair', { id: agent })
 await until((s) => a(s).status === '待上架')
@@ -59,6 +60,8 @@ const create = async (seats = 3, fault = '正常', strategy = false, amount = 50
     amount: amount * U,
     strategy,
   })
+  assert(!(await other.api()).state.tasks.some((t) => t.id === id))
+  await other.api('save', { id, amount: 1 }, 409)
   await other.api('authorize', { id }, 403)
   await api('authorize', { id })
   if (i === 1) {
@@ -84,6 +87,9 @@ for (let count = 1; count <= 3; count++) {
     await api('yield', { id })
     await api('block', { id })
   }
+  const stranger = task((await other.api()).state, id)
+  assert(stranger.slots.every((x) => x.hidden && !x.url && !x.text))
+  assert(!stranger.file)
   await other.api('accept', { id, choice }, 403)
   await api('accept', { id, choice })
   await api('accept', { id, choice }, 403)
@@ -118,6 +124,7 @@ for (const option of [0, 1, 2]) {
     before = (await api()).state.dao
   const c = await api('dispute', args)
   assert.equal(c.state.dao, before + 5)
+  assert(!(await other.api()).state.cases[0].proofs.includes('缺少路径'))
   assert.equal((await api('dispute', args)).id, c.id)
   await api('accept', { id, choice }, 403)
   const vote = { id: c.id, i: option }

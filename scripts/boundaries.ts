@@ -41,6 +41,10 @@ for (const choice of ['poly', 'dali', 'imi']) {
   assert.equal(post.owner, owner)
   assert.equal(post.url, '/artifacts/' + choice + '.png')
   assert.equal(pay.state.tasks[0].status, '结算中')
+  await who('low')
+  const publicSlots = (await api()).state.tasks[0].slots
+  assert.equal(publicSlots.filter((x) => x.url).length, 1)
+  assert.equal(publicSlots.find((x) => x.url)?.id, choice)
   await who('mint')
   console.log('PASS T06 T25', choice, owner, t.id, s.tasks[0].receipt)
 }
