@@ -1,20 +1,28 @@
 import assert from 'node:assert/strict'
-let base='http://127.0.0.1:'+(process.env.PORT||3000)+'/api/',cookie=''
-async function request(op,data,key=crypto.randomUUID(),status=200){
- let res=await fetch(base+op,{method:data?'POST':'GET',headers:{cookie,'content-type':'application/json','idempotency-key':key},body:JSON.stringify(data)})
- cookie=res.headers.get('set-cookie')?.split(';')[0]||cookie
- let x=await res.json();assert.equal(res.status,status,x.message);return x.state
+let base = 'http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/',
+  cookie = ''
+async function request(op, data, key = crypto.randomUUID(), status = 200) {
+  const res = await fetch(base + op, {
+    method: data ? 'POST' : 'GET',
+    headers: { cookie, 'content-type': 'application/json', 'idempotency-key': key },
+    body: JSON.stringify(data),
+  })
+  cookie = res.headers.get('set-cookie')?.split(';')[0] || cookie
+  const x = await res.json()
+  assert.equal(res.status, status, x.message)
+  return x.state
 }
-let s=await request('state')
-assert.equal(s.me,'mint')
-s=await request('scene',{scene:'故障演练'})
-const key=crypto.randomUUID(),name='验证'+Date.now()
-await request('profile',{name,alerts:true},key)
-await request('profile',{name,alerts:true},key)
-await request('profile',{name:'不同',alerts:true},key,409)
-assert.equal((await request('state')).users[0].name,name)
-await request('compensate',{userId:'ops',reason:'伪造'},undefined,403)
-await request('chat',{id:'paper',q:'未入座'},undefined,409)
-assert.equal((await request('state')).rooms[0].chat.length,0)
-await request('profile',{name:s.users[0].name,alerts:s.users[0].alerts})
+let s = await request('state')
+assert.equal(s.me, 'mint')
+s = await request('scene', { scene: '故障演练' })
+const key = crypto.randomUUID(),
+  name = '验证' + Date.now()
+await request('profile', { name, alerts: true }, key)
+await request('profile', { name, alerts: true }, key)
+await request('profile', { name: '不同', alerts: true }, key, 409)
+assert.equal((await request('state')).users[0].name, name)
+await request('compensate', { userId: 'ops', reason: '伪造' }, undefined, 403)
+await request('chat', { id: 'paper', q: '未入座' }, undefined, 409)
+assert.equal((await request('state')).rooms[0].chat.length, 0)
+await request('profile', { name: s.users[0].name, alerts: s.users[0].alerts })
 console.log('PASS 会话读写、同键重试/冲突、拒绝伪造运营和未入座发言')

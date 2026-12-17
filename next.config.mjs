@@ -1,1 +1,1 @@
-export default {devIndicators:false, poweredByHeader:false,experimental:{cpus:4}}
+export default { devIndicators: false, poweredByHeader: false, experimental: { cpus: 4 } }

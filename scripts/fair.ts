@@ -1,16 +1,69 @@
 import assert from 'node:assert/strict'
-import {initial} from '../packages/domain/core'
-import {dispatch,rank} from '../packages/domain/fair'
-import {writeFileSync} from 'node:fs'
-const s=initial('快照'),t=s.tasks[1]
-t.seats=1
-s.agents=Array.from({length:10},(_,i)=>({...s.agents[0],id:'A'+i}))
-const distribution=Array(10).fill(0),order:string[]=[]
-let maxWait=0
-for(let i=0;i<100;i++){s.now+=60000;t.id='F-'+i;t.used=[];t.slots=[];dispatch(s,t);let id=t.slots[0].id;order.push(id);distribution[+id[1]]++;s.agents.forEach(a=>{maxWait=Math.max(maxWait,a.miss);a.busy=0})}
-const jain=10000/(10*distribution.reduce((a,b)=>a+b*b,0))
-console.log({distribution,jain,maxWait});assert(jain>=.99&&Math.max(...distribution)-Math.min(...distribution)<=1)
-writeFileSync('docs/evidence/fair.json',JSON.stringify({distribution,jain,maxWait,order},null,2))
-writeFileSync('docs/evidence/fair.svg','<svg xmlns="http://www.w3.org/2000/svg" width="540" height="190">'+distribution.map((n,i)=>'<rect x="'+(i*52+10)+'" y="'+(150-n*12)+'" width="36" height="'+n*12+'" fill="#4f46e5"/><text x="'+(i*52+14)+'" y="170">A'+i+'</text><text x="'+(i*52+14)+'" y="22">'+n+'</text>').join('')+'</svg>')
-t.used=[];let [a,b,c,d,e]=s.agents;a.status='离线';b.busy=b.cap;c.tags=['fun'];d.status='评测失败';e.miss=20;e.last=s.now;const result=rank(s,t);assert.equal(result[0].id,e.id);assert.equal(result.filter(x=>x.reason).length,4)
-e.born=s.now;e.ok=e.total=0;assert.equal(rank(s,t)[0].bonus,10);console.log('PASS 新手加分、防饥饿、资格过滤')
+import { initial } from '../packages/domain/core'
+import { dispatch, rank } from '../packages/domain/fair'
+import { writeFileSync } from 'node:fs'
+const s = initial('快照'),
+  t = s.tasks[1]
+t.seats = 1
+s.agents = Array.from({ length: 10 }, (_, i) => ({ ...s.agents[0], id: 'A' + i }))
+const distribution = Array(10).fill(0),
+  order: string[] = []
+let maxWait = 0
+for (let i = 0; i < 100; i++) {
+  s.now += 60000
+  t.id = 'F-' + i
+  t.used = []
+  t.slots = []
+  dispatch(s, t)
+  const id = t.slots[0].id
+  order.push(id)
+  distribution[+id[1]]++
+  s.agents.forEach((a) => {
+    maxWait = Math.max(maxWait, a.miss)
+    a.busy = 0
+  })
+}
+const jain = 10000 / (10 * distribution.reduce((a, b) => a + b * b, 0))
+console.log({ distribution, jain, maxWait })
+assert(jain >= 0.99 && Math.max(...distribution) - Math.min(...distribution) <= 1)
+writeFileSync('docs/evidence/fair.json', JSON.stringify({ distribution, jain, maxWait, order }, null, 2))
+writeFileSync(
+  'docs/evidence/fair.svg',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="540" height="190">' +
+    distribution
+      .map(
+        (n, i) =>
+          '<rect x="' +
+          (i * 52 + 10) +
+          '" y="' +
+          (150 - n * 12) +
+          '" width="36" height="' +
+          n * 12 +
+          '" fill="#4f46e5"/><text x="' +
+          (i * 52 + 14) +
+          '" y="170">A' +
+          i +
+          '</text><text x="' +
+          (i * 52 + 14) +
+          '" y="22">' +
+          n +
+          '</text>',
+      )
+      .join('') +
+    '</svg>',
+)
+t.used = []
+const [a, b, c, d, e] = s.agents
+a.status = '离线'
+b.busy = b.cap
+c.tags = ['fun']
+d.status = '评测失败'
+e.miss = 20
+e.last = s.now
+const result = rank(s, t)
+assert.equal(result[0].id, e.id)
+assert.equal(result.filter((x) => x.reason).length, 4)
+e.born = s.now
+e.ok = e.total = 0
+assert.equal(rank(s, t)[0].bonus, 10)
+console.log('PASS 新手加分、防饥饿、资格过滤')

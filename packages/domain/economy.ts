@@ -1,153 +1,369 @@
-import {randomUUID,createHash} from 'node:crypto'
-import {get,event,audit,enqueue,check,note,str} from './core'
-import {U,bj,type State,type Row,type Task} from './model'
-const reference=(s:State)=>s.mode==='SIM'?'SIM-'+s.generation+'-'+randomUUID().slice(0,8):'待上链'
-export function intent(s:State,op:string,data:Row){if(s.mode==='EVM')s.moves.push({op,...data,seq:s.ledger.length})}
+import { randomUUID, createHash } from 'node:crypto'
+import { get, event, enqueue, check, note, str } from './core'
+import { U, bj, type State, type Row, type Task } from './model'
+const reference = (s: State) =>
+  s.mode === 'SIM' ? 'SIM-' + s.generation + '-' + randomUUID().slice(0, 8) : '待上链'
+export function intent(s: State, op: string, data: Row) {
+  if (s.mode === 'EVM') s.moves.push({ op, ...data, seq: s.ledger.length })
+}
 // 一行包含等额借贷双方，避免把托管、收入和余额重复加总。
-function transfer(s:State,id:string,from:string,to:string,n:number,kind:string,coin='USDC'){
- check(Number.isSafeInteger(n)&&n>0&&from!==to,'非法转账')
- function delta(who:string,d:number){
- const person=s.users.find(x=>x.id===who)
- const account=person||s,key=person?coin.toLowerCase():who
- if(person||['dao','pool'].includes(who)){check(account[key]+d>=0,coin+' 余额不足');account[key]+=d}
- }
- delta(from,-n);delta(to,n)
- const tx=reference(s);s.ledger.push({seq:s.ledger.length+1,at:s.now,n,id,from,to,kind,coin,tx});return tx
+function transfer(
+  s: State,
+  id: string,
+  from: string,
+  to: string,
+  n: number,
+  kind: string,
+  coin = 'USDC',
+) {
+  check(Number.isSafeInteger(n) && n > 0 && from !== to, '非法转账')
+  function delta(who: string, d: number) {
+    const person = s.users.find((x) => x.id === who)
+    const account = person || s,
+      key = person ? coin.toLowerCase() : who
+    if (person || ['dao', 'pool'].includes(who)) {
+      check(account[key] + d >= 0, coin + ' 余额不足')
+      account[key] += d
+    }
+  }
+  delta(from, -n)
+  delta(to, n)
+  const tx = reference(s)
+  s.ledger.push({ seq: s.ledger.length + 1, at: s.now, n, id, from, to, kind, coin, tx })
+  return tx
 }
-const digest=(v:string)=>createHash('sha256').update(v.trim().toLowerCase().replace(/\s+/g,'')).digest('hex')
-function allocate(s:State){
- let available=s.pool-s.rewards.filter(r=>!r.dao&&['待领取','预留','冻结'].includes(r.status)).reduce((n,r)=>n+r.amount,0)
- for(const r of s.rewards)if(!r.dao&&r.status==='预算排队'&&r.amount<=available){available-=r.amount;r.status=r.target}
+const digest = (v: string) =>
+  createHash('sha256').update(v.trim().toLowerCase().replace(/\s+/g, '')).digest('hex')
+function allocate(s: State) {
+  let available =
+    s.pool -
+    s.rewards
+      .filter((r) => !r.dao && ['待领取', '预留', '冻结'].includes(r.status))
+      .reduce((n, r) => n + r.amount, 0)
+  for (const r of s.rewards)
+    if (!r.dao && r.status === '预算排队' && r.amount <= available) {
+      available -= r.amount
+      r.status = r.target
+    }
 }
-function reward(s:State,user:string,key:string,amount:number,fingerprint:string,dao=false){
- if(s.rewards.some(r=>r.key===key))return
- const day=bj(s.now).slice(0,10),kind=key.split(' ')[0],target=amount===10?'预留':'待领取'
- const duplicate=s.rewards.some(r=>r.fingerprint===fingerprint&&r.status!=='取消')
- const limit=s.rewards.filter(r=>r.user===user&&r.day===day&&r.kind===kind&&!['取消','超限','重复'].includes(r.status)).length>=(amount===10?5:2)
- const r={user,key,day,kind,fingerprint,target,amount,dao,status:dao?target:duplicate?'重复':limit?'超限':'预算排队'}
- s.rewards.push(r);allocate(s)
+function reward(s: State, user: string, key: string, amount: number, fingerprint: string, dao = false) {
+  if (s.rewards.some((r) => r.key === key)) return
+  const day = bj(s.now).slice(0, 10),
+    kind = key.split(' ')[0],
+    target = amount === 10 ? '预留' : '待领取'
+  const duplicate = s.rewards.some((r) => r.fingerprint === fingerprint && r.status !== '取消')
+  const limit =
+    s.rewards.filter(
+      (r) =>
+        r.user === user &&
+        r.day === day &&
+        r.kind === kind &&
+        !['取消', '超限', '重复'].includes(r.status),
+    ).length >= (amount === 10 ? 5 : 2)
+  const r = {
+    user,
+    key,
+    day,
+    kind,
+    fingerprint,
+    target,
+    amount,
+    dao,
+    status: dao ? target : duplicate ? '重复' : limit ? '超限' : '预算排队',
+  }
+  s.rewards.push(r)
+  allocate(s)
 }
-function status(s:State,t:Task,value:string){
- const r=s.rewards.find(r=>r.key==='任务 '+t.id)
- if(!r||['取消','超限','重复','已到账'].includes(r.status))return
- r.target=value
- if(value==='取消'||r.status!=='预算排队')r.status=value
- allocate(s)
+function status(s: State, t: Task, value: string) {
+  const r = s.rewards.find((r) => r.key === '任务 ' + t.id)
+  if (!r || ['取消', '超限', '重复', '已到账'].includes(r.status)) return
+  r.target = value
+  if (value === '取消' || r.status !== '预算排队') r.status = value
+  allocate(s)
 }
-function payLater(s:State,t:Task,choice?:string){
- check(!t.receipt&&!t.payment)
- t.payment=choice||'refund'
- event(s,t,choice?'验收完成，等待唯一放款':'裁决退款处理中','结算中')
- enqueue(s,'结算',{id:t.id,refund:!choice,token:randomUUID()})
+function payLater(s: State, t: Task, choice?: string) {
+  check(!t.receipt && !t.payment)
+  t.payment = choice || 'refund'
+  event(s, t, choice ? '验收完成，等待唯一放款' : '裁决退款处理中', '结算中')
+  enqueue(s, '结算', { id: t.id, refund: !choice, token: randomUUID() })
 }
-function eligible(t:Task,choice:string){check(t.slots.some(x=>x.id===choice&&x.status==='已交稿'&&(x.url||x.text)),'需选择有效交付')}
-function closeCase(s:State,c:Row){
- c.history.push({...c.votes})
- let users=new Set<string>(c.history.flatMap((v:Row)=>Object.keys(v)))
- for(let who of users)reward(s,who,'仲裁 '+c.id+' '+who,1,c.id+who,true)
+function eligible(t: Task, choice: string) {
+  check(
+    t.slots.some((x) => x.id === choice && x.status === '已交稿' && (x.url || x.text)),
+    '需选择有效交付',
+  )
 }
-export function economy(s:State,me:string,op:string,d:Row):Row{
- let id=d.id,u=get(s,me),a=s.agents.find(a=>a.id===id),t=s.tasks.find(t=>t.id===id),c=s.cases.find(c=>c.id===id)
- const path='/tasks/'+id+'/',token=randomUUID(),result={message:'操作成功'}
- if(op==='publish'){
- check(a&&a.owner===me&&['待上架','已暂停','已上架','离线'].includes(a.status))
- if(a.status==='已上架'){a.status='已暂停';return result}
- check(a.rounds?.length===3&&a.rounds.every((r:Row)=>r.pass)||!a.endpoint,'需三轮通过')
- a.status='已上架';a.last=s.now
- if(a.endpoint)reward(s,me,'上架 '+a.id,20,digest(a.endpoint+'|'+[...a.tags].sort().join(',')+'|'+a.cat))
- note(s,me,'任务',a.name+' 已上架','/wallet/rewards')
- return result
- }
- if(op==='hire'||op==='use'){
- check(a&&a.status==='已上架'&&a.owner!==me,'请使用其他作者的在线服务')
- let h=s.hires.find(x=>x.id===id&&x.user===me)
- if(op==='hire'){
- check(d.price===a.price,'价格已变化，请重新确认')
- if(!h){h={user:me,id,count:0,free:!a.price};s.hires.push(h)}
- if(a.price){h.free=false;h.count++;transfer(s,id,me,a.owner,a.price,'雇佣');intent(s,'hire',{user:me,to:a.owner,n:a.price,id:token})}
- else h.free=true
- }else{
- check(h&&!h.pending&&(h.free||h.count>0)&&a.busy<a.cap,'额度不足或服务繁忙')
- a.busy++;h.pending=true;enqueue(s,'调用',{user:me,id,token,q:str(d.q)})
- }
- return result
- }
- if(op==='claim'){
- const r=s.rewards.find(x=>x.key===d.key&&x.user===me)
- check(r?.status==='待领取','不可重复领取');check(!d.simulate,'模拟领取失败，请关闭演练后重试')
- transfer(s,r.key,r.dao?'dao':'pool',me,r.amount,'领取','YD');r.status='已到账';intent(s,'reward',{id:r.key,user:me,n:r.amount,dao:r.dao})
- return result
- }
- if(['judge','proof','revise','recheck','_reopen'].includes(op)){
- check(c&&!c.hist);t=s.tasks.find(t=>t.id===c!.task);check(t&&t.status!=='已完成'&&!t.receipt)
- if(op==='proof'){check([c.owner,c.author].includes(me)&&['投票中','待补交','复验中'].includes(c.status));c.proofs.push(namesafe(u)+' · '+str(d.q));return result}
- if(op==='revise'){check(me===c.author&&c.status==='待补交'&&s.now<c.until);c.proofs.push('修订 · '+str(d.q));c.status='复验中';return result}
- if(op==='recheck'||op==='_reopen'){
- check(me===c.owner&&(op==='_reopen'||c.status==='复验中'))
- if(d.pass){c.status='支持作者';closeCase(s,c);payLater(s,t,c.choice)}
- else{c.history.push(c.votes);c.votes={};c.round++;c.status='投票中';c.until=s.now+48*36e5;event(s,t,'原案件复审，不重复收费','争议冻结')}
- intent(s,'recheck',{id:t.id,pass:!!d.pass,user:me})
- return result
- }
- check(c.status==='投票中'&&c.jury.includes(me)&&c.votes[me]==null&&s.now<c.until&&[0,1,2].includes(d.i),'无投票权限、已投票或投票结束')
- c.votes[me]=d.i;c.proofs.push(namesafe(u)+' · '+str(d.q||'依据已提交的证据裁决'))
- intent(s,'vote',{id:t.id,user:me,i:d.i})
- if(Object.values(c.votes).filter(x=>x===d.i).length>=3){
- c.status=['支持退款','支持作者','待补交'][d.i]
- if(d.i===2){event(s,t,'限时补交，不重复收费','待补交');c.until=s.now+24*36e5}
- else{closeCase(s,c);payLater(s,t,d.i===1?c.choice:undefined)}
- note(s,c.owner,'治理',c.id+' '+c.status,'/dao/cases/'+id)
- }
- return result
- }
- check(t&&!t.hist&&t.owner===me,'无操作权限或历史回放只读')
- switch(op){
- case 'authorize':check(t.status==='草稿'&&t.deadline>s.now&&u.usdc>=t.amount,'余额不足、已授权或任务过期');event(s,t,'授权确认，未扣款','待托管');intent(s,'approve',{id,user:me,n:t.amount});break
- case 'revoke':check(t.status==='待托管');event(s,t,'已取消授权','草稿');intent(s,'approve',{id,user:me,n:0});break
- case 'lock':{
- check(t.status==='待托管'&&!t.lockId&&t.deadline>s.now,'不能重复托管或托管过期任务')
- t.rule=s.rule;t.public=true;t.lockId=transfer(s,id,me,id,t.amount,'托管')
- event(s,t,'单笔锁定 '+t.amount/U+' MockUSDC','已托管')
- if(t.strategy){t.vault='已存入';t.shares=t.amount;event(s,t,'MockYieldVault 存入本金')}
- intent(s,'lock',{id,user:me,n:t.amount,strategy:t.strategy})
- reward(s,me,'任务 '+id,10,digest(me+t.title+t.desc+t.spec))
- if(t.auto){event(s,t,'等待公平派单','匹配中');enqueue(s,'匹配',{id,token})}
- break}
- case 'yield':check(t.strategy&&t.status==='待验收'&&!t.injected);t.injected=U;intent(s,'inject',{id});event(s,t,'预注资模拟收益 1 USDC');break
- case 'block':check(t.strategy&&t.status==='待验收');t.blocked=true;event(s,t,'演练下一次赎回不足');break
- case 'accept':check(t.status==='待验收'&&s.now<=t.reviewUntil);eligible(t,d.choice);payLater(s,t,d.choice);break
- case 'retryPay':check(t.status==='异常待处理'&&!t.receipt);t.blocked=false;event(s,t,'恢复后重新核验本金','结算中');enqueue(s,'结算',{id,refund:t.payment==='refund',token});break
- case '_pay':{
- check(d.internal&&t.status==='结算中'&&!t.receipt)
- if(t.strategy&&t.shares){if(t.blocked){t.vault='赎回差额 1 USDC · 未支付';event(s,t,'赎回失败，未支付','异常待处理');break}
- t.shares=0;t.vault='已足额赎回';event(s,t,'赎回足额，份额归零')
- if(t.injected){t.gain=t.injected;transfer(s,id,'vault',me,t.gain,'策略收益')}}
- const refund=d.refund||t.payment==='refund'
- if(!refund)eligible(t,t.payment)
- const author=refund?me:s.agents.find(a=>a.id===t!.payment)?.owner
- check(author&&(refund||author!==me),'收款人无效')
- check(!s.ledger.some(r=>r.id===id&&r.from===id),'本金已支付')
- t.receipt=transfer(s,id,id,author,t.amount,refund?'退款':'放款')
- intent(s,'settle',{id,user:me,to:author,refund,authors:[...new Set(t.slots.filter(x=>x.url||x.text).map(x=>s.agents.find(a=>a.id===x.id)!.owner))]})
- t.winner=refund?null:t.payment;status(s,t,refund?'取消':'待领取')
- event(s,t,refund?'全额退款':'唯一放款 @'+get(s,author).name,refund?'已退款':'已完成')
- note(s,me,'资金',id+' '+t.status+' · '+t.amount/U+' USDC',path+'receipt')
- if(!refund){u.settled=[...new Set([...u.settled,id])];u.growth=u.settled.length;note(s,author,'资金',id+' 入选 · 收到 '+t.amount/U+' USDC',path+'receipt')}
- break}
- case 'dispute':{
- if(t.caseId)return {url:'/dao/cases/'+t.caseId,id:t.caseId}
- check(t.status==='待验收'&&s.now<=t.reviewUntil);eligible(t,d.choice)
- let author=s.agents.find(a=>a.id===d.choice)!.owner
- const parties=new Set([me,...t.slots.map(x=>s.agents.find(a=>a.id===x.id)?.owner)])
- let jury=s.users.filter(x=>x.yd>=50&&!parties.has(x.id)&&x.id!=='ops').map(x=>x.id).sort((a,b)=>Number(!a.startsWith('j'))-Number(!b.startsWith('j'))||a.localeCompare(b)).slice(0,5)
- const proofs=[u.name+' · '+str(d.reason),str(d.proof)]
- t.caseId='DIS-'+id.slice(3);s.cases.unshift({id:t.caseId,owner:me,author,choice:d.choice,task:id,spec:t.spec,amount:t.amount,jury,proofs,status:jury.length===5?'投票中':'升级处理',round:1,votes:{},history:[],until:s.now+48*36e5})
- transfer(s,id,me,'dao',5,'争议费','YD');status(s,t,'冻结');event(s,t,'已缴 5 YD，冻结本金','争议冻结');intent(s,'open',{id,user:me,to:author,jury,authors:[...parties].filter(x=>x!==me)})
- note(s,author,'治理',t.caseId+' 待举证','/dao/cases/'+t.caseId)
- return {id:t.caseId,url:'/dao/cases/'+t.caseId}
- }
- default:throw Error('未识别操作')
- }
- return result
+function closeCase(s: State, c: Row) {
+  c.history.push({ ...c.votes })
+  const users = new Set<string>(c.history.flatMap((v: Row) => Object.keys(v)))
+  for (const who of users) reward(s, who, '仲裁 ' + c.id + ' ' + who, 1, c.id + who, true)
 }
-function namesafe(u:Row){return String(u.name).slice(0,24)}
+export function economy(s: State, me: string, op: string, d: Row): Row {
+  let id = d.id,
+    u = get(s, me),
+    a = s.agents.find((a) => a.id === id),
+    t = s.tasks.find((t) => t.id === id),
+    c = s.cases.find((c) => c.id === id)
+  const path = '/tasks/' + id + '/',
+    token = randomUUID(),
+    result = { message: '操作成功' }
+  if (op === 'publish') {
+    check(a && a.owner === me && ['待上架', '已暂停', '已上架', '离线'].includes(a.status))
+    if (a.status === '已上架') {
+      a.status = '已暂停'
+      return result
+    }
+    check((a.rounds?.length === 3 && a.rounds.every((r: Row) => r.pass)) || !a.endpoint, '需三轮通过')
+    a.status = '已上架'
+    a.last = s.now
+    if (a.endpoint)
+      reward(
+        s,
+        me,
+        '上架 ' + a.id,
+        20,
+        digest(a.endpoint + '|' + [...a.tags].sort().join(',') + '|' + a.cat),
+      )
+    note(s, me, '任务', a.name + ' 已上架', '/wallet/rewards')
+    return result
+  }
+  if (op === 'hire' || op === 'use') {
+    check(a && a.status === '已上架' && a.owner !== me, '请使用其他作者的在线服务')
+    let h = s.hires.find((x) => x.id === id && x.user === me)
+    if (op === 'hire') {
+      check(d.price === a.price, '价格已变化，请重新确认')
+      if (!h) {
+        h = { user: me, id, count: 0, free: !a.price }
+        s.hires.push(h)
+      }
+      if (a.price) {
+        h.free = false
+        h.count++
+        transfer(s, id, me, a.owner, a.price, '雇佣')
+        intent(s, 'hire', { user: me, to: a.owner, n: a.price, id: token })
+      } else h.free = true
+    } else {
+      check(h && !h.pending && (h.free || h.count > 0) && a.busy < a.cap, '额度不足或服务繁忙')
+      a.busy++
+      h.pending = true
+      enqueue(s, '调用', { user: me, id, token, q: str(d.q) })
+    }
+    return result
+  }
+  if (op === 'claim') {
+    const r = s.rewards.find((x) => x.key === d.key && x.user === me)
+    check(r?.status === '待领取', '不可重复领取')
+    check(!d.simulate, '模拟领取失败，请关闭演练后重试')
+    transfer(s, r.key, r.dao ? 'dao' : 'pool', me, r.amount, '领取', 'YD')
+    r.status = '已到账'
+    intent(s, 'reward', { id: r.key, user: me, n: r.amount, dao: r.dao })
+    return result
+  }
+  if (['judge', 'proof', 'revise', 'recheck', '_reopen'].includes(op)) {
+    check(c && !c.hist)
+    t = s.tasks.find((t) => t.id === c!.task)
+    check(t && t.status !== '已完成' && !t.receipt)
+    if (op === 'proof') {
+      check([c.owner, c.author].includes(me) && ['投票中', '待补交', '复验中'].includes(c.status))
+      c.proofs.push(namesafe(u) + ' · ' + str(d.q))
+      return result
+    }
+    if (op === 'revise') {
+      check(me === c.author && c.status === '待补交' && s.now < c.until)
+      c.proofs.push('修订 · ' + str(d.q))
+      c.status = '复验中'
+      return result
+    }
+    if (op === 'recheck' || op === '_reopen') {
+      check(me === c.owner && (op === '_reopen' || c.status === '复验中'))
+      if (d.pass) {
+        c.status = '支持作者'
+        closeCase(s, c)
+        payLater(s, t, c.choice)
+      } else {
+        c.history.push(c.votes)
+        c.votes = {}
+        c.round++
+        c.status = '投票中'
+        c.until = s.now + 48 * 36e5
+        event(s, t, '原案件复审，不重复收费', '争议冻结')
+      }
+      intent(s, 'recheck', { id: t.id, pass: !!d.pass, user: me })
+      return result
+    }
+    check(
+      c.status === '投票中' &&
+        c.jury.includes(me) &&
+        c.votes[me] == null &&
+        s.now < c.until &&
+        [0, 1, 2].includes(d.i),
+      '无投票权限、已投票或投票结束',
+    )
+    c.votes[me] = d.i
+    c.proofs.push(namesafe(u) + ' · ' + str(d.q || '依据已提交的证据裁决'))
+    intent(s, 'vote', { id: t.id, user: me, i: d.i })
+    if (Object.values(c.votes).filter((x) => x === d.i).length >= 3) {
+      c.status = ['支持退款', '支持作者', '待补交'][d.i]
+      if (d.i === 2) {
+        event(s, t, '限时补交，不重复收费', '待补交')
+        c.until = s.now + 24 * 36e5
+      } else {
+        closeCase(s, c)
+        payLater(s, t, d.i === 1 ? c.choice : undefined)
+      }
+      note(s, c.owner, '治理', c.id + ' ' + c.status, '/dao/cases/' + id)
+    }
+    return result
+  }
+  check(t && !t.hist && t.owner === me, '无操作权限或历史回放只读')
+  switch (op) {
+    case 'authorize':
+      check(
+        t.status === '草稿' && t.deadline > s.now && u.usdc >= t.amount,
+        '余额不足、已授权或任务过期',
+      )
+      event(s, t, '授权确认，未扣款', '待托管')
+      intent(s, 'approve', { id, user: me, n: t.amount })
+      break
+    case 'revoke':
+      check(t.status === '待托管')
+      event(s, t, '已取消授权', '草稿')
+      intent(s, 'approve', { id, user: me, n: 0 })
+      break
+    case 'lock': {
+      check(t.status === '待托管' && !t.lockId && t.deadline > s.now, '不能重复托管或托管过期任务')
+      t.rule = s.rule
+      t.public = true
+      t.lockId = transfer(s, id, me, id, t.amount, '托管')
+      event(s, t, '单笔锁定 ' + t.amount / U + ' MockUSDC', '已托管')
+      if (t.strategy) {
+        t.vault = '已存入'
+        t.shares = t.amount
+        event(s, t, 'MockYieldVault 存入本金')
+      }
+      intent(s, 'lock', { id, user: me, n: t.amount, strategy: t.strategy })
+      reward(s, me, '任务 ' + id, 10, digest(me + t.title + t.desc + t.spec))
+      if (t.auto) {
+        event(s, t, '等待公平派单', '匹配中')
+        enqueue(s, '匹配', { id, token })
+      }
+      break
+    }
+    case 'yield':
+      check(t.strategy && t.status === '待验收' && !t.injected)
+      t.injected = U
+      intent(s, 'inject', { id })
+      event(s, t, '预注资模拟收益 1 USDC')
+      break
+    case 'block':
+      check(t.strategy && t.status === '待验收')
+      t.blocked = true
+      event(s, t, '演练下一次赎回不足')
+      break
+    case 'accept':
+      check(t.status === '待验收' && s.now <= t.reviewUntil)
+      eligible(t, d.choice)
+      payLater(s, t, d.choice)
+      break
+    case 'retryPay':
+      check(t.status === '异常待处理' && !t.receipt)
+      t.blocked = false
+      event(s, t, '恢复后重新核验本金', '结算中')
+      enqueue(s, '结算', { id, refund: t.payment === 'refund', token })
+      break
+    case '_pay': {
+      check(d.internal && t.status === '结算中' && !t.receipt)
+      if (t.strategy && t.shares) {
+        if (t.blocked) {
+          t.vault = '赎回差额 1 USDC · 未支付'
+          event(s, t, '赎回失败，未支付', '异常待处理')
+          break
+        }
+        t.shares = 0
+        t.vault = '已足额赎回'
+        event(s, t, '赎回足额，份额归零')
+        if (t.injected) {
+          t.gain = t.injected
+          transfer(s, id, 'vault', me, t.gain, '策略收益')
+        }
+      }
+      const refund = d.refund || t.payment === 'refund'
+      if (!refund) eligible(t, t.payment)
+      const author = refund ? me : s.agents.find((a) => a.id === t!.payment)?.owner
+      check(author && (refund || author !== me), '收款人无效')
+      check(!s.ledger.some((r) => r.id === id && r.from === id), '本金已支付')
+      t.receipt = transfer(s, id, id, author, t.amount, refund ? '退款' : '放款')
+      intent(s, 'settle', {
+        id,
+        user: me,
+        to: author,
+        refund,
+        authors: [
+          ...new Set(
+            t.slots
+              .filter((x) => x.url || x.text)
+              .map((x) => s.agents.find((a) => a.id === x.id)!.owner),
+          ),
+        ],
+      })
+      t.winner = refund ? null : t.payment
+      status(s, t, refund ? '取消' : '待领取')
+      event(s, t, refund ? '全额退款' : '唯一放款 @' + get(s, author).name, refund ? '已退款' : '已完成')
+      note(s, me, '资金', id + ' ' + t.status + ' · ' + t.amount / U + ' USDC', path + 'receipt')
+      if (!refund) {
+        u.settled = [...new Set([...u.settled, id])]
+        u.growth = u.settled.length
+        note(s, author, '资金', id + ' 入选 · 收到 ' + t.amount / U + ' USDC', path + 'receipt')
+      }
+      break
+    }
+    case 'dispute': {
+      if (t.caseId) return { url: '/dao/cases/' + t.caseId, id: t.caseId }
+      check(t.status === '待验收' && s.now <= t.reviewUntil)
+      eligible(t, d.choice)
+      const author = s.agents.find((a) => a.id === d.choice)!.owner
+      const parties = new Set([me, ...t.slots.map((x) => s.agents.find((a) => a.id === x.id)?.owner)])
+      const jury = s.users
+        .filter((x) => x.yd >= 50 && !parties.has(x.id) && x.id !== 'ops')
+        .map((x) => x.id)
+        .sort((a, b) => Number(!a.startsWith('j')) - Number(!b.startsWith('j')) || a.localeCompare(b))
+        .slice(0, 5)
+      const proofs = [u.name + ' · ' + str(d.reason), str(d.proof)]
+      t.caseId = 'DIS-' + id.slice(3)
+      s.cases.unshift({
+        id: t.caseId,
+        owner: me,
+        author,
+        choice: d.choice,
+        task: id,
+        spec: t.spec,
+        amount: t.amount,
+        jury,
+        proofs,
+        status: jury.length === 5 ? '投票中' : '升级处理',
+        round: 1,
+        votes: {},
+        history: [],
+        until: s.now + 48 * 36e5,
+      })
+      transfer(s, id, me, 'dao', 5, '争议费', 'YD')
+      status(s, t, '冻结')
+      event(s, t, '已缴 5 YD，冻结本金', '争议冻结')
+      intent(s, 'open', {
+        id,
+        user: me,
+        to: author,
+        jury,
+        authors: [...parties].filter((x) => x !== me),
+      })
+      note(s, author, '治理', t.caseId + ' 待举证', '/dao/cases/' + t.caseId)
+      return { id: t.caseId, url: '/dao/cases/' + t.caseId }
+    }
+    default:
+      throw Error('未识别操作')
+  }
+  return result
+}
+function namesafe(u: Row) {
+  return String(u.name).slice(0, 24)
+}

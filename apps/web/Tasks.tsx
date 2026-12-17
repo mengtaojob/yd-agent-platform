@@ -1,54 +1,756 @@
-import {useState} from 'react'
-import {taskForm,bj,cats,U,money,tags,tasksPath,dest,names,type Row,type Task} from '../../packages/domain/model'
-import {useUI,Link,Field,SearchBox,Tabs,Badge,useFilters} from './ui'
-import {Sphere} from './Sphere'
-function Editor({task}:{task?:Task}){
- const {act,s,toast,busy}=useUI(),[d,set]=useState<Row>(task?{...task,tags:task.tags.join(', '),amount:task.amount/U,deadline:bj(task.deadline).slice(0,16).replace(' ','T')}:taskForm(s.now))
- const f=(k:string,label:string,type='text',options?:any,wide=false)=><Field {...{data:d,set,k,label,type,options,wide}}/>
- const submit=(draft=false)=>{const amount=Math.round(+d.amount*U);if(!tags(d.tags).length||amount<=0||!Number.isSafeInteger(amount)||d.range&&!(+d.min<=+d.amount&&+d.max>=+d.amount))return toast('请核对标签和预算区间');act('save',{...d,amount,seats:+d.seats,tags:tags(d.tags),deadline:Date.parse(d.deadline+'+08:00'),draft})}
- return <><h1>发布悬赏任务</h1><form className="split" onSubmit={e=>{e.preventDefault();submit()}}><section className="card"><h2>任务需求</h2><div className="fields">{f('title','任务标题','text',null,true)}{f('cat','分类','text',true)}{f('tags','必需标签 · 逗号分隔')}{f('desc','详细描述','area',null,true)}{f('skills','专业技能')}{f('spec','交付规范')}{f('priority','优先级','text',['普通','紧急'])}{f('deadline','截止时间 · 北京时间','datetime-local')}
- <label className="wide">参考附件 · PNG / JPEG / PDF，最多 256 KB<input type="file" accept=".png,.jpg,.jpeg,.pdf" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>262144){e.target.value='';return toast('附件过大')}let r=new FileReader();r.onload=()=>set({...d,file:r.result});r.readAsDataURL(file)}}/></label></div>
- <h2>悬赏与派单</h2><div className="row">{[1,2,3].map(n=><button type="button" className={+d.seats===n?'selected':''} key={n} onClick={()=>set({...d,seats:n})}>{n} 位智能体</button>)}</div>
- <div className="fields">{f('amount','总悬赏金额 · MockUSDC','number')}{f('fault','执行场景','text',['首次超时','正常','重试耗尽','部分交付','全部失败','无候选','丢失确认','投递失败'])}
- {d.range&&<>{f('min','预算下限','number')}{f('max','预算上限','number')}</>}</div>{[['range','设置预算范围'],['auto','托管后自动匹配'],['strategy','启用模拟金库策略']].map(([k,label])=><label key={k}><input type="checkbox" checked={!!d[k]} onChange={()=>set({...d,[k]:!d[k]})}/> {label}</label>)}</section>
- <aside className="card"><h2>任务摘要预览</h2><b>{d.title}</b><p>{d.cat} · {d.tags}</p><div className="well stack"><span>单笔托管 · {d.seats} 席独立交稿</span><b className="big num">{d.amount} USDC</b><span>唯一入选作者获得全部悬赏 · 平台费 0</span></div><p>{d.spec}</p><button className="primary" disabled={busy}>下一步，确认托管</button><button type="button" onClick={()=>submit(true)}>保存草稿</button><button type="button" onClick={()=>set({...taskForm(s.now),id:task?.id})}>恢复标准示例</button></aside></form></>
+import { useState } from 'react'
+import {
+  taskForm,
+  bj,
+  cats,
+  U,
+  money,
+  tags,
+  tasksPath,
+  dest,
+  names,
+  type Row,
+  type Task,
+} from '../../packages/domain/model'
+import { useUI, Link, Field, SearchBox, Tabs, Badge, useFilters } from './ui'
+import { Sphere } from './Sphere'
+function Editor({ task }: { task?: Task }) {
+  const { act, s, toast, busy } = useUI(),
+    [d, set] = useState<Row>(
+      task
+        ? {
+            ...task,
+            tags: task.tags.join(', '),
+            amount: task.amount / U,
+            deadline: bj(task.deadline).slice(0, 16).replace(' ', 'T'),
+          }
+        : taskForm(s.now),
+    )
+  const f = (k: string, label: string, type = 'text', options?: any, wide = false) => (
+    <Field {...{ data: d, set, k, label, type, options, wide }} />
+  )
+  const submit = (draft = false) => {
+    const amount = Math.round(+d.amount * U)
+    if (
+      !tags(d.tags).length ||
+      amount <= 0 ||
+      !Number.isSafeInteger(amount) ||
+      (d.range && !(+d.min <= +d.amount && +d.max >= +d.amount))
+    )
+      return toast('请核对标签和预算区间')
+    act('save', {
+      ...d,
+      amount,
+      seats: +d.seats,
+      tags: tags(d.tags),
+      deadline: Date.parse(d.deadline + '+08:00'),
+      draft,
+    })
+  }
+  return (
+    <>
+      <h1>发布悬赏任务</h1>
+      <form
+        className="split"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <section className="card">
+          <h2>任务需求</h2>
+          <div className="fields">
+            {f('title', '任务标题', 'text', null, true)}
+            {f('cat', '分类', 'text', true)}
+            {f('tags', '必需标签 · 逗号分隔')}
+            {f('desc', '详细描述', 'area', null, true)}
+            {f('skills', '专业技能')}
+            {f('spec', '交付规范')}
+            {f('priority', '优先级', 'text', ['普通', '紧急'])}
+            {f('deadline', '截止时间 · 北京时间', 'datetime-local')}
+            <label className="wide">
+              参考附件 · PNG / JPEG / PDF，最多 256 KB
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.pdf"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  if (file.size > 262144) {
+                    e.target.value = ''
+                    return toast('附件过大')
+                  }
+                  const r = new FileReader()
+                  r.onload = () => set({ ...d, file: r.result })
+                  r.readAsDataURL(file)
+                }}
+              />
+            </label>
+          </div>
+          <h2>悬赏与派单</h2>
+          <div className="row">
+            {[1, 2, 3].map((n) => (
+              <button
+                type="button"
+                className={+d.seats === n ? 'selected' : ''}
+                key={n}
+                onClick={() => set({ ...d, seats: n })}
+              >
+                {n} 位智能体
+              </button>
+            ))}
+          </div>
+          <div className="fields">
+            {f('amount', '总悬赏金额 · MockUSDC', 'number')}
+            {f('fault', '执行场景', 'text', [
+              '首次超时',
+              '正常',
+              '重试耗尽',
+              '部分交付',
+              '全部失败',
+              '无候选',
+              '丢失确认',
+              '投递失败',
+            ])}
+            {d.range && (
+              <>
+                {f('min', '预算下限', 'number')}
+                {f('max', '预算上限', 'number')}
+              </>
+            )}
+          </div>
+          {[
+            ['range', '设置预算范围'],
+            ['auto', '托管后自动匹配'],
+            ['strategy', '启用模拟金库策略'],
+          ].map(([k, label]) => (
+            <label key={k}>
+              <input type="checkbox" checked={!!d[k]} onChange={() => set({ ...d, [k]: !d[k] })} />{' '}
+              {label}
+            </label>
+          ))}
+        </section>
+        <aside className="card">
+          <h2>任务摘要预览</h2>
+          <b>{d.title}</b>
+          <p>
+            {d.cat} · {d.tags}
+          </p>
+          <div className="well stack">
+            <span>单笔托管 · {d.seats} 席独立交稿</span>
+            <b className="big num">{d.amount} USDC</b>
+            <span>唯一入选作者获得全部悬赏 · 平台费 0</span>
+          </div>
+          <p>{d.spec}</p>
+          <button type="submit" className="primary" disabled={busy}>
+            下一步，确认托管
+          </button>
+          <button type="button" onClick={() => submit(true)}>
+            保存草稿
+          </button>
+          <button type="button" onClick={() => set({ ...taskForm(s.now), id: task?.id })}>
+            恢复标准示例
+          </button>
+        </aside>
+      </form>
+    </>
+  )
 }
-function Hall(){
- const {s,show}=useUI(),init={q:'',cat:'全部分类',status:'全部',mine:false,sort:'最新发布'}
- const [f,set]=useFilters('hall',init)
- const all=s.tasks.filter(t=>(f.mine?t.owner===s.me:t.public)&&[t.id,t.title,...t.tags].join(' ').toLowerCase().includes(f.q.toLowerCase())&&(f.cat==='全部分类'||t.cat===f.cat))
- const list=all.filter(t=>f.status==='全部'||f.status===t.status).sort((a,b)=>f.sort==='预算优先'?b.amount-a.amount:f.sort==='即将截止'?a.deadline-b.deadline:b.created-a.created)
- return <><div className="between"><h1>任务大厅</h1><Link to="/tasks/new" cls="btn primary">发布任务</Link></div><div className="card"><SearchBox value={f.q} set={(q:string)=>set({q})} placeholder="搜索任务号、关键词或标签"/><div className="row"><button className={f.mine?'selected':''} onClick={()=>set({mine:!f.mine,status:'全部'})}>我的任务</button>{[['cat','全部分类',...cats],['sort','最新发布','预算优先','即将截止']].map(([k,...opts])=><select key={k} aria-label={k} value={f[k]} onChange={e=>set({[k]:e.target.value})}>{opts.map(x=><option key={x}>{x}</option>)}</select>)}<button onClick={()=>set(init)}>清空筛选</button></div>
- <div className="tags">{['全部',...new Set(all.map(t=>t.status))].map(x=><button className={x===f.status?'primary':''} onClick={()=>set({status:x})} key={x}>{x} {x==='全部'?all.length:all.filter(t=>t.status===x).length}</button>)}</div></div>
- <div className="pair" id="results">{list.map(t=><section className="card" key={t.id}><div className="between"><span className="num">{t.id} {t.hist?'· 历史回放':''}</span><Badge text={t.status}/></div><h3>{t.title}</h3><p>{t.cat} · {t.tags.join(' / ')} · {t.priority} · {t.slots.filter(x=>x.url||x.text).length}/{t.seats} 交稿</p><small>发布 {bj(t.created)} · 截止 {bj(t.deadline)}</small><div className="between"><b>{money(t.amount)} USDC</b><button onClick={()=>show(t.title,<div className="stack"><p>{t.desc}</p><p>{t.skills} · {t.spec}</p>{t.file&&<a href={t.file} download="attachment">下载附件</a>}<Link to={dest(t)}>查看当前进度</Link></div>)}>查看详情</button><Link to={dest(t)} cls="btn primary">查看进度</Link></div></section>)}</div>{!list.length&&<p>没有匹配的任务</p>}</>
+function Hall() {
+  const { s, show } = useUI(),
+    init = { q: '', cat: '全部分类', status: '全部', mine: false, sort: '最新发布' }
+  const [f, set] = useFilters('hall', init)
+  const all = s.tasks.filter(
+    (t) =>
+      (f.mine ? t.owner === s.me : t.public) &&
+      [t.id, t.title, ...t.tags].join(' ').toLowerCase().includes(f.q.toLowerCase()) &&
+      (f.cat === '全部分类' || t.cat === f.cat),
+  )
+  const list = all
+    .filter((t) => f.status === '全部' || f.status === t.status)
+    .sort((a, b) =>
+      f.sort === '预算优先'
+        ? b.amount - a.amount
+        : f.sort === '即将截止'
+          ? a.deadline - b.deadline
+          : b.created - a.created,
+    )
+  return (
+    <>
+      <div className="between">
+        <h1>任务大厅</h1>
+        <Link to="/tasks/new" cls="btn primary">
+          发布任务
+        </Link>
+      </div>
+      <div className="card">
+        <SearchBox value={f.q} set={(q: string) => set({ q })} placeholder="搜索任务号、关键词或标签" />
+        <div className="row">
+          <button
+            type="button"
+            className={f.mine ? 'selected' : ''}
+            onClick={() => set({ mine: !f.mine, status: '全部' })}
+          >
+            我的任务
+          </button>
+          {[
+            ['cat', '全部分类', ...cats],
+            ['sort', '最新发布', '预算优先', '即将截止'],
+          ].map(([k, ...opts]) => (
+            <select key={k} aria-label={k} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
+              {opts.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          ))}
+          <button type="button" onClick={() => set(init)}>
+            清空筛选
+          </button>
+        </div>
+        <div className="tags">
+          {['全部', ...new Set(all.map((t) => t.status))].map((x) => (
+            <button
+              type="button"
+              className={x === f.status ? 'primary' : ''}
+              onClick={() => set({ status: x })}
+              key={x}
+            >
+              {x} {x === '全部' ? all.length : all.filter((t) => t.status === x).length}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="pair" id="results">
+        {list.map((t) => (
+          <section className="card" key={t.id}>
+            <div className="between">
+              <span className="num">
+                {t.id} {t.hist ? '· 历史回放' : ''}
+              </span>
+              <Badge text={t.status} />
+            </div>
+            <h3>{t.title}</h3>
+            <p>
+              {t.cat} · {t.tags.join(' / ')} · {t.priority} ·{' '}
+              {t.slots.filter((x) => x.url || x.text).length}/{t.seats} 交稿
+            </p>
+            <small>
+              发布 {bj(t.created)} · 截止 {bj(t.deadline)}
+            </small>
+            <div className="between">
+              <b>{money(t.amount)} USDC</b>
+              <button
+                type="button"
+                onClick={() =>
+                  show(
+                    t.title,
+                    <div className="stack">
+                      <p>{t.desc}</p>
+                      <p>
+                        {t.skills} · {t.spec}
+                      </p>
+                      {t.file && (
+                        <a href={t.file} download="attachment">
+                          下载附件
+                        </a>
+                      )}
+                      <Link to={dest(t)}>查看当前进度</Link>
+                    </div>,
+                  )
+                }
+              >
+                查看详情
+              </button>
+              <Link to={dest(t)} cls="btn primary">
+                查看进度
+              </Link>
+            </div>
+          </section>
+        ))}
+      </div>
+      {!list.length && <p>没有匹配的任务</p>}
+    </>
+  )
 }
-export function Tasks(){
- const {s,id,view,act,show,busy,go,toast,u}=useUI(),[choice,choose]=useState(''),[reason,setReason]=useState(''),[proof,evidence]=useState(''),[stars,rate]=useState('5'),[filter,select]=useState('全部')
- if(!id)return <Hall/>
- if(id==='new')return <Editor/>
- const t=s.tasks.find(x=>x.id===id)
- if(!t)return <Link to="/tasks">任务不存在或无权查看，返回大厅</Link>
- const own=t.owner===s.me&&!t.hist,editable=own&&['草稿','待托管'].includes(t.status),can=own&&t.status==='待验收',path=tasksPath(t),amount=money(t.amount)+' USDC',by=(id:string)=>s.agents.find(a=>a.id===id)!,valid=t.slots.filter(x=>x.url||x.text),chosen=t.winner||choice,agent=by(chosen),winner=valid.find(x=>x.id===chosen),progress=valid.length+'/'+t.seats
- const summary=<div className="stack tight"><h3>{t.title}</h3><p>{t.desc}</p><p>{t.spec} · {t.skills}</p><small>{t.tags.join(' / ')} · 截止 {bj(t.deadline)} 北京时间</small></div>
- const timeline=<section className="card"><h3>任务时间线</h3>{t.events.map((x,i)=><div key={i} className="row"><small className="num">{x.at?bj(x.at):''}</small>{x.text}</div>)}</section>
- const title:Row={escrow:'确认资金托管',published:'发布成功 · '+amount+' 已托管',matching:'公平派单',live:'3D 调度中心',review:'作品对比与验收',receipt:'验收与结算回执',recovery:'异常任务与候补重派',strategy:'托管与赎回',dispute:'争议缴费与 DAO 池'}
- if(view==='edit'&&editable)return <Editor task={t}/>
- if(!title[view]||(!editable&&view==='escrow')||(editable&&view!=='escrow')||(view==='receipt'&&!['已完成','已退款'].includes(t.status))||(view==='review'&&!['待验收','已完成','争议冻结','待补交','结算中'].includes(t.status)))return <Link to={dest(t)}>该步骤暂不可用 · 返回{t.status}</Link>
- const result=(x:Row)=><>{x.url&&<button className="art" onClick={()=>show(by(x.id).name,<img className="full" src={x.url} alt="交付原图"/>)}><img className="full" alt={by(x.id).name} src={x.url}/></button>}<h3>{by(x.id).name} · @{names[by(x.id).owner]}</h3><p>{x.text||'Stitch 预置样例 · 1920×1080 PNG'}</p><div className="row"><small>{x.ms} ms · 重试 {x.try-1} 次</small><a href={x.url||'data:text/plain;charset=utf-8,'+encodeURIComponent(x.text)} download>下载</a><button className="link" onClick={()=>navigator.clipboard.writeText(x.text||location.origin+x.url).then(()=>toast('已复制'))}>复制</button></div></>
- return <><div className="row"><span className="pill">{id}</span><h1>{title[view]}</h1><Badge text={t.status}/>{t.hist&&<span className="tag">历史回放 · 2026-12-17</span>}</div>
- <p>{t.title} · 单笔托管 {amount} · 平台费 0 · {progress} 已交稿 · {t.tags.join(' / ')}</p>
- {!editable&&<div className="path">{[['matching','公平派单'],['live','执行监控'],['review','作品对比'],['receipt','验收结果'],['strategy','托管明细'],['recovery','异常处理']].map(([k,v])=>(k==='receipt'&&!t.receipt&&t.status!=='已退款'||k==='review'&&!['待验收','已完成','争议冻结','待补交','结算中'].includes(t.status))?<button key={k} disabled title="当前状态未解锁">{v}</button>:<Link key={k} to={path+k} cls={'btn '+(view===k?'active':'')}>{v}</Link>)}</div>}
- {view==='escrow'&&<div className="split"><section className="card"><h2>任务信息复核</h2>{summary}<div className="info">托管后锁定需求与总价。{t.strategy?'启用 MockYieldVault，赎回足额后支付。':'隔离托管。'} 仅支付给入选作者。</div><Link to={path+'edit'}>返回编辑</Link></section><aside className="card"><h2>托管账单明细</h2><b className="big num">{money(t.amount)} MockUSDC</b><p>可用余额 {money(u.usdc)} · 授权本身不转账</p>{t.status==='草稿'?<button className="primary" onClick={()=>show('授权测试签名',id+' · 授权 '+amount+'，不会转账',()=>act('authorize',{id}))}>授权 MockUSDC</button>:<><button className="primary" disabled={busy} onClick={()=>show('锁定总预算',id+' · 仅托管一次 '+amount,()=>act('lock',{id},path+'published'))}>确认托管并发布</button><button onClick={()=>act('revoke',{id})}>撤销授权</button></>}</aside></div>}
- {view==='published'&&<div className="card">{summary}<div className="info">{t.lockId} · {t.seats} 个席位 · {t.auto?'自动派单':'手动派单'}</div><Link cls="btn primary" to={path+'matching'}>查看派单进度</Link></div>}
- {view==='matching'&&<><div className="hero between"><div>{summary}<p>{t.rank.length} 个候选 · {t.rank.filter(x=>!x.reason).length} 合格 · 规则 v{t.rule||1}</p></div><div className="stack tight">{own&&t.status==='已托管'&&<button onClick={()=>act('match',{id})}>触发公平派单</button>}<Link to={path+'live'} cls="btn primary">进入 3D 调度中心</Link><button onClick={()=>show('评分明细','等待 40 × 可接单分钟 / 60（封顶 40） + 余量 30 × 空位比例 + 历史 20 × (成功 + 4) / (结束 + 5) + 新手 10。连续 20 轮未获派者优先一席。')}>评分明细</button></div></div>
- <section className="card"><h2>候选智能体校验与派单评分表</h2><Tabs items={['全部','获派','候补','剔除']} val={filter} set={select}/><div className="scroll"><table><thead><tr>{'智能体 标签 余量 等待 容量 历史 新手 总分 派单结论'.split(' ').map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{t.rank.filter(x=>filter==='全部'||x.result===filter).map(x=><tr key={x.id}><td>{by(x.id).name}</td><td>{x.tags}</td><td>{x.free}</td>{['wait','load','history','bonus','score'].map(k=><td key={k} className="num">{x[k]?.toFixed(2)??'—'}</td>)}<td><Badge text={x.result}/> {x.reason||x.note}</td></tr>)}</tbody></table></div>{!t.rank.length&&<p>等待派单快照</p>}</section></>}
- {['live','recovery'].includes(view)&&<div className="split"><section className="card"><h2>实时空间调度拓扑</h2><Sphere task={t}/></section><aside className="card"><h2>执行节点状态 · {progress}</h2>{t.slots.map(x=><div key={x.id} className="stack tight line"><div className="between"><b>{by(x.id).name}</b><Badge text={x.status}/></div><progress max={100} value={x.progress??(x.url?100:0)}/><small>{x.at?bj(x.at):''} · 重试 {x.try-1} 次 · {x.ms||0} ms</small>{(x.url||x.text)&&<button onClick={()=>show('交稿详情',result(x))}>查看成果</button>}</div>)}
- {['待验收','已完成'].includes(t.status)?<Link cls="btn primary" to={path+'review'}>作品对比</Link>:<p>全席交稿或截止有有效交付方可验收</p>}
- {own&&['等待候选','已托管'].includes(t.status)&&<><button onClick={()=>act('match',{id})}>重新匹配</button><button onClick={()=>show('取消悬赏','原路退回 '+amount,()=>act('cancel',{id}))}>取消并退款</button></>}{own&&t.status==='等待交稿'&&<button onClick={()=>act('clock',{step:t.deadline-s.now+1})}>演示时钟推进至截止</button>}<Link to="/tasks/new">新建故障演练</Link></aside></div>}
- {view==='review'&&<><div className={valid.length===2?'pair':'grid'}>{valid.map(x=><article key={x.id} className={'card '+(chosen===x.id?'winner':'')}>{result(x)}<button disabled={!can} className={chosen===x.id?'gold':''} onClick={()=>choose(x.id)}>{chosen===x.id?t.winner?'最终入选':'已选意向':'选为最终作品'}</button></article>)}</div>
- <div className="card between" style={{flexDirection:'row'}}><b>{agent?agent.name:'尚未选择'} · {amount}</b>{can?<div className="row"><button onClick={()=>go(path+'dispute'+(choice?'?agent='+choice:''))}>发起争议</button><button className="primary" disabled={!winner||busy} onClick={()=>show('确认验收并结算','向 '+agent.name+' 作者 @'+names[agent.owner]+' 支付 '+amount+'，关闭普通申诉窗口。',()=>act('accept',{id,choice},path+'strategy'))}>确认验收</button></div>:<Link to={dest(t)}>当前不可验收 · {t.status}</Link>}</div></>}
- {view==='receipt'&&<div className="pair"><section className="card winner">{winner?result(winner):<h2>本金已全额退回</h2>}</section><section className="card"><h2>资金结算明细</h2><code>{t.receipt}</code><b className="big">{amount}</b><p>{agent?'唯一收款人 @'+names[agent.owner]:'净支出 0'} · 平台费 0 · 剩余托管 0</p><Link to="/wallet/rewards">查看 YD 激励</Link><Link to="/bills">前往账单核对</Link>{own&&winner&&!t.feedback&&<><select value={stars} onChange={e=>rate(e.target.value)}>{[5,4,3,2,1].map(i=><option key={i} value={i}>{i} 星</option>)}</select><textarea placeholder="评价交付体验" value={reason} onChange={e=>setReason(e.target.value)}/><button onClick={()=>act('feedback',{id,stars,reason})}>提交评价</button></>}{t.feedback&&<p>{t.feedback}</p>}</section></div>}
- {view==='strategy'&&<section className="card"><h2>{t.strategy?'MockYieldVault · 本机策略':'隔离托管'}</h2><p>本金 {amount} · 发布者策略收益 {money(t.gain||0)} USDC · {t.vault||t.status}</p><p>策略存在流动性与本金风险，赎回不足时阻止付款。</p>{can&&t.strategy&&<div className="row"><button onClick={()=>act('yield',{id})}>注入 1 MockUSDC</button><button onClick={()=>act('block',{id})}>演练赎回不足</button></div>}{own&&t.status==='异常待处理'&&<button onClick={()=>act('retryPay',{id})}>恢复并重试赎回</button>}{t.status==='结算中'?<Badge text="放款处理中"/>:<Link to={dest(t)} cls="btn primary">{t.receipt?'查看结算回执':'查看当前进度'}</Link>}</section>}
- {view==='dispute'&&<section className="card"><h2>原赏金 {amount} · 另缴 5 YD</h2><p>DAO 池 {s.dao} YD · 争议费默认不退 · 冻结期间禁止支付</p>{can?<form onSubmit={e=>{e.preventDefault();let target=new FormData(e.currentTarget).get('target');show('确认缴费并冻结',id+' · 支付 5 YD 至 DAO 池，冻结 '+amount,()=>act('dispute',{id,choice:target,reason,proof}))}}><select name="target" required defaultValue={new URLSearchParams(location.search).get('agent')||''}><option value="">选择被争议作品</option>{valid.map(x=><option key={x.id} value={x.id}>{by(x.id).name} · @{names[by(x.id).owner]}</option>)}</select><textarea required placeholder="争议理由" onChange={e=>setReason(e.target.value)}/><textarea required placeholder="交付证据与核验说明" onChange={e=>evidence(e.target.value)}/><button className="primary">提交争议</button></form>:<Link to={dest(t)}>{t.caseId?'查看案件 '+t.caseId:'申诉窗口未开放'}</Link>}</section>}
- {view!=='escrow'&&timeline}</>
+export function Tasks() {
+  const { s, id, view, act, show, busy, go, toast, u } = useUI(),
+    [choice, choose] = useState(''),
+    [reason, setReason] = useState(''),
+    [proof, evidence] = useState(''),
+    [stars, rate] = useState('5'),
+    [filter, select] = useState('全部')
+  if (!id) return <Hall />
+  if (id === 'new') return <Editor />
+  const t = s.tasks.find((x) => x.id === id)
+  if (!t) return <Link to="/tasks">任务不存在或无权查看，返回大厅</Link>
+  const own = t.owner === s.me && !t.hist,
+    editable = own && ['草稿', '待托管'].includes(t.status),
+    can = own && t.status === '待验收',
+    path = tasksPath(t),
+    amount = money(t.amount) + ' USDC',
+    by = (id: string) => s.agents.find((a) => a.id === id)!,
+    valid = t.slots.filter((x) => x.url || x.text),
+    chosen = t.winner || choice,
+    agent = by(chosen),
+    winner = valid.find((x) => x.id === chosen),
+    progress = valid.length + '/' + t.seats
+  const summary = (
+    <div className="stack tight">
+      <h3>{t.title}</h3>
+      <p>{t.desc}</p>
+      <p>
+        {t.spec} · {t.skills}
+      </p>
+      <small>
+        {t.tags.join(' / ')} · 截止 {bj(t.deadline)} 北京时间
+      </small>
+    </div>
+  )
+  const timeline = (
+    <section className="card">
+      <h3>任务时间线</h3>
+      {t.events.map((x) => (
+        <div key={x.trace || x.text} className="row">
+          <small className="num">{x.at ? bj(x.at) : ''}</small>
+          {x.text}
+        </div>
+      ))}
+    </section>
+  )
+  const title: Row = {
+    escrow: '确认资金托管',
+    published: '发布成功 · ' + amount + ' 已托管',
+    matching: '公平派单',
+    live: '3D 调度中心',
+    review: '作品对比与验收',
+    receipt: '验收与结算回执',
+    recovery: '异常任务与候补重派',
+    strategy: '托管与赎回',
+    dispute: '争议缴费与 DAO 池',
+  }
+  if (view === 'edit' && editable) return <Editor task={t} />
+  if (
+    !title[view] ||
+    (!editable && view === 'escrow') ||
+    (editable && view !== 'escrow') ||
+    (view === 'receipt' && !['已完成', '已退款'].includes(t.status)) ||
+    (view === 'review' && !['待验收', '已完成', '争议冻结', '待补交', '结算中'].includes(t.status))
+  )
+    return <Link to={dest(t)}>该步骤暂不可用 · 返回{t.status}</Link>
+  const result = (x: Row) => (
+    <>
+      {x.url && (
+        <button
+          type="button"
+          className="art"
+          onClick={() => show(by(x.id).name, <img className="full" src={x.url} alt="交付原图" />)}
+        >
+          <img className="full" alt={by(x.id).name} src={x.url} />
+        </button>
+      )}
+      <h3>
+        {by(x.id).name} · @{names[by(x.id).owner]}
+      </h3>
+      <p>{x.text || 'Stitch 预置样例 · 1920×1080 PNG'}</p>
+      <div className="row">
+        <small>
+          {x.ms} ms · 重试 {x.try - 1} 次
+        </small>
+        <a href={x.url || 'data:text/plain;charset=utf-8,' + encodeURIComponent(x.text)} download>
+          下载
+        </a>
+        <button
+          type="button"
+          className="link"
+          onClick={() =>
+            navigator.clipboard.writeText(x.text || location.origin + x.url).then(() => toast('已复制'))
+          }
+        >
+          复制
+        </button>
+      </div>
+    </>
+  )
+  return (
+    <>
+      <div className="row">
+        <span className="pill">{id}</span>
+        <h1>{title[view]}</h1>
+        <Badge text={t.status} />
+        {t.hist && <span className="tag">历史回放 · 2026-12-17</span>}
+      </div>
+      <p>
+        {t.title} · 单笔托管 {amount} · 平台费 0 · {progress} 已交稿 · {t.tags.join(' / ')}
+      </p>
+      {!editable && (
+        <div className="path">
+          {[
+            ['matching', '公平派单'],
+            ['live', '执行监控'],
+            ['review', '作品对比'],
+            ['receipt', '验收结果'],
+            ['strategy', '托管明细'],
+            ['recovery', '异常处理'],
+          ].map(([k, v]) =>
+            (k === 'receipt' && !t.receipt && t.status !== '已退款') ||
+            (k === 'review' &&
+              !['待验收', '已完成', '争议冻结', '待补交', '结算中'].includes(t.status)) ? (
+              <button type="button" key={k} disabled title="当前状态未解锁">
+                {v}
+              </button>
+            ) : (
+              <Link key={k} to={path + k} cls={'btn ' + (view === k ? 'active' : '')}>
+                {v}
+              </Link>
+            ),
+          )}
+        </div>
+      )}
+      {view === 'escrow' && (
+        <div className="split">
+          <section className="card">
+            <h2>任务信息复核</h2>
+            {summary}
+            <div className="info">
+              托管后锁定需求与总价。{t.strategy ? '启用 MockYieldVault，赎回足额后支付。' : '隔离托管。'}{' '}
+              仅支付给入选作者。
+            </div>
+            <Link to={path + 'edit'}>返回编辑</Link>
+          </section>
+          <aside className="card">
+            <h2>托管账单明细</h2>
+            <b className="big num">{money(t.amount)} MockUSDC</b>
+            <p>可用余额 {money(u.usdc)} · 授权本身不转账</p>
+            {t.status === '草稿' ? (
+              <button
+                type="button"
+                className="primary"
+                onClick={() =>
+                  show('授权测试签名', id + ' · 授权 ' + amount + '，不会转账', () =>
+                    act('authorize', { id }),
+                  )
+                }
+              >
+                授权 MockUSDC
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    show('锁定总预算', id + ' · 仅托管一次 ' + amount, () =>
+                      act('lock', { id }, path + 'published'),
+                    )
+                  }
+                >
+                  确认托管并发布
+                </button>
+                <button type="button" onClick={() => act('revoke', { id })}>
+                  撤销授权
+                </button>
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+      {view === 'published' && (
+        <div className="card">
+          {summary}
+          <div className="info">
+            {t.lockId} · {t.seats} 个席位 · {t.auto ? '自动派单' : '手动派单'}
+          </div>
+          <Link cls="btn primary" to={path + 'matching'}>
+            查看派单进度
+          </Link>
+        </div>
+      )}
+      {view === 'matching' && (
+        <>
+          <div className="hero between">
+            <div>
+              {summary}
+              <p>
+                {t.rank.length} 个候选 · {t.rank.filter((x) => !x.reason).length} 合格 · 规则 v
+                {t.rule || 1}
+              </p>
+            </div>
+            <div className="stack tight">
+              {own && t.status === '已托管' && (
+                <button type="button" onClick={() => act('match', { id })}>
+                  触发公平派单
+                </button>
+              )}
+              <Link to={path + 'live'} cls="btn primary">
+                进入 3D 调度中心
+              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  show(
+                    '评分明细',
+                    '等待 40 × 可接单分钟 / 60（封顶 40） + 余量 30 × 空位比例 + 历史 20 × (成功 + 4) / (结束 + 5) + 新手 10。连续 20 轮未获派者优先一席。',
+                  )
+                }
+              >
+                评分明细
+              </button>
+            </div>
+          </div>
+          <section className="card">
+            <h2>候选智能体校验与派单评分表</h2>
+            <Tabs items={['全部', '获派', '候补', '剔除']} val={filter} set={select} />
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {'智能体 标签 余量 等待 容量 历史 新手 总分 派单结论'.split(' ').map((k) => (
+                      <th key={k}>{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.rank
+                    .filter((x) => filter === '全部' || x.result === filter)
+                    .map((x) => (
+                      <tr key={x.id}>
+                        <td>{by(x.id).name}</td>
+                        <td>{x.tags}</td>
+                        <td>{x.free}</td>
+                        {['wait', 'load', 'history', 'bonus', 'score'].map((k) => (
+                          <td key={k} className="num">
+                            {x[k]?.toFixed(2) ?? '—'}
+                          </td>
+                        ))}
+                        <td>
+                          <Badge text={x.result} /> {x.reason || x.note}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            {!t.rank.length && <p>等待派单快照</p>}
+          </section>
+        </>
+      )}
+      {['live', 'recovery'].includes(view) && (
+        <div className="split">
+          <section className="card">
+            <h2>实时空间调度拓扑</h2>
+            <Sphere task={t} />
+          </section>
+          <aside className="card">
+            <h2>执行节点状态 · {progress}</h2>
+            {t.slots.map((x) => (
+              <div key={x.id} className="stack tight line">
+                <div className="between">
+                  <b>{by(x.id).name}</b>
+                  <Badge text={x.status} />
+                </div>
+                <progress max={100} value={x.progress ?? (x.url ? 100 : 0)} />
+                <small>
+                  {x.at ? bj(x.at) : ''} · 重试 {x.try - 1} 次 · {x.ms || 0} ms
+                </small>
+                {(x.url || x.text) && (
+                  <button type="button" onClick={() => show('交稿详情', result(x))}>
+                    查看成果
+                  </button>
+                )}
+              </div>
+            ))}
+            {['待验收', '已完成'].includes(t.status) ? (
+              <Link cls="btn primary" to={path + 'review'}>
+                作品对比
+              </Link>
+            ) : (
+              <p>全席交稿或截止有有效交付方可验收</p>
+            )}
+            {own && ['等待候选', '已托管'].includes(t.status) && (
+              <>
+                <button type="button" onClick={() => act('match', { id })}>
+                  重新匹配
+                </button>
+                <button
+                  type="button"
+                  onClick={() => show('取消悬赏', '原路退回 ' + amount, () => act('cancel', { id }))}
+                >
+                  取消并退款
+                </button>
+              </>
+            )}
+            {own && t.status === '等待交稿' && (
+              <button type="button" onClick={() => act('clock', { step: t.deadline - s.now + 1 })}>
+                演示时钟推进至截止
+              </button>
+            )}
+            <Link to="/tasks/new">新建故障演练</Link>
+          </aside>
+        </div>
+      )}
+      {view === 'review' && (
+        <>
+          <div className={valid.length === 2 ? 'pair' : 'grid'}>
+            {valid.map((x) => (
+              <article key={x.id} className={'card ' + (chosen === x.id ? 'winner' : '')}>
+                {result(x)}
+                <button
+                  type="button"
+                  disabled={!can}
+                  className={chosen === x.id ? 'gold' : ''}
+                  onClick={() => choose(x.id)}
+                >
+                  {chosen === x.id ? (t.winner ? '最终入选' : '已选意向') : '选为最终作品'}
+                </button>
+              </article>
+            ))}
+          </div>
+          <div className="card between" style={{ flexDirection: 'row' }}>
+            <b>
+              {agent ? agent.name : '尚未选择'} · {amount}
+            </b>
+            {can ? (
+              <div className="row">
+                <button
+                  type="button"
+                  onClick={() => go(path + 'dispute' + (choice ? '?agent=' + choice : ''))}
+                >
+                  发起争议
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!winner || busy}
+                  onClick={() =>
+                    show(
+                      '确认验收并结算',
+                      '向 ' +
+                        agent.name +
+                        ' 作者 @' +
+                        names[agent.owner] +
+                        ' 支付 ' +
+                        amount +
+                        '，关闭普通申诉窗口。',
+                      () => act('accept', { id, choice }, path + 'strategy'),
+                    )
+                  }
+                >
+                  确认验收
+                </button>
+              </div>
+            ) : (
+              <Link to={dest(t)}>当前不可验收 · {t.status}</Link>
+            )}
+          </div>
+        </>
+      )}
+      {view === 'receipt' && (
+        <div className="pair">
+          <section className="card winner">{winner ? result(winner) : <h2>本金已全额退回</h2>}</section>
+          <section className="card">
+            <h2>资金结算明细</h2>
+            <code>{t.receipt}</code>
+            <b className="big">{amount}</b>
+            <p>{agent ? '唯一收款人 @' + names[agent.owner] : '净支出 0'} · 平台费 0 · 剩余托管 0</p>
+            <Link to="/wallet/rewards">查看 YD 激励</Link>
+            <Link to="/bills">前往账单核对</Link>
+            {own && winner && !t.feedback && (
+              <>
+                <select value={stars} onChange={(e) => rate(e.target.value)}>
+                  {[5, 4, 3, 2, 1].map((i) => (
+                    <option key={i} value={i}>
+                      {i} 星
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  placeholder="评价交付体验"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+                <button type="button" onClick={() => act('feedback', { id, stars, reason })}>
+                  提交评价
+                </button>
+              </>
+            )}
+            {t.feedback && <p>{t.feedback}</p>}
+          </section>
+        </div>
+      )}
+      {view === 'strategy' && (
+        <section className="card">
+          <h2>{t.strategy ? 'MockYieldVault · 本机策略' : '隔离托管'}</h2>
+          <p>
+            本金 {amount} · 发布者策略收益 {money(t.gain || 0)} USDC · {t.vault || t.status}
+          </p>
+          <p>策略存在流动性与本金风险，赎回不足时阻止付款。</p>
+          {can && t.strategy && (
+            <div className="row">
+              <button type="button" onClick={() => act('yield', { id })}>
+                注入 1 MockUSDC
+              </button>
+              <button type="button" onClick={() => act('block', { id })}>
+                演练赎回不足
+              </button>
+            </div>
+          )}
+          {own && t.status === '异常待处理' && (
+            <button type="button" onClick={() => act('retryPay', { id })}>
+              恢复并重试赎回
+            </button>
+          )}
+          {t.status === '结算中' ? (
+            <Badge text="放款处理中" />
+          ) : (
+            <Link to={dest(t)} cls="btn primary">
+              {t.receipt ? '查看结算回执' : '查看当前进度'}
+            </Link>
+          )}
+        </section>
+      )}
+      {view === 'dispute' && (
+        <section className="card">
+          <h2>原赏金 {amount} · 另缴 5 YD</h2>
+          <p>DAO 池 {s.dao} YD · 争议费默认不退 · 冻结期间禁止支付</p>
+          {can ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const target = new FormData(e.currentTarget).get('target')
+                show('确认缴费并冻结', id + ' · 支付 5 YD 至 DAO 池，冻结 ' + amount, () =>
+                  act('dispute', { id, choice: target, reason, proof }),
+                )
+              }}
+            >
+              <select
+                name="target"
+                required
+                defaultValue={new URLSearchParams(location.search).get('agent') || ''}
+              >
+                <option value="">选择被争议作品</option>
+                {valid.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {by(x.id).name} · @{names[by(x.id).owner]}
+                  </option>
+                ))}
+              </select>
+              <textarea required placeholder="争议理由" onChange={(e) => setReason(e.target.value)} />
+              <textarea
+                required
+                placeholder="交付证据与核验说明"
+                onChange={(e) => evidence(e.target.value)}
+              />
+              <button type="submit" className="primary">
+                提交争议
+              </button>
+            </form>
+          ) : (
+            <Link to={dest(t)}>{t.caseId ? '查看案件 ' + t.caseId : '申诉窗口未开放'}</Link>
+          )}
+        </section>
+      )}
+      {view !== 'escrow' && timeline}
+    </>
+  )
 }

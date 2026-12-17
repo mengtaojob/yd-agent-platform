@@ -1,0 +1,10 @@
+{
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": { "useTemplate": "off", "noNonNullAssertion": "off", "noDescendingSpecificity": "off" },
+      "performance": { "noImgElement": "off" },
+      "suspicious": { "noExplicitAny": "off" }
+    }
+  }
+}

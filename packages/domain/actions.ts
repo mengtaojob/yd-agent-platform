@@ -1,63 +1,298 @@
-import {randomUUID} from 'node:crypto'
-import {audit,check,enqueue,event,get,note,str} from './core'
-import {U,cats,names,tags,type State,type Task,type Row,type Agent} from './model'
-import {economy} from './economy'
-import {flowAction} from './workflow'
-export const endpoint=(url:string)=>{let m=/^http:\/\/127\.0\.0\.1:(471[1-5])\/(run|broken|empty|irrelevant)$/.exec(url);check(m,'仅允许受控本机端点 4711 至 4715');return +m[1]}
-export function command(s:State,me:string,op:string,d:Row):Row{
- let u=get(s,me),id=d.id,t=s.tasks.find(t=>t.id===id),a=s.agents.find(a=>a.id===id),p=s.posts.find(p=>p.id===id),r=s.rooms.find(x=>x.id===id),token=randomUUID(),ok={message:'操作成功'}
- const owned=t&&t.owner===me&&!t.hist
- switch(op){
- case 'save':{
- check(!id||owned&&['草稿','待托管'].includes(t!.status),'不可改写已托管任务或他人任务')
- check(Number.isSafeInteger(d.amount)&&d.amount>0&&d.amount<=1000000*U&&(!d.range||+d.min>0&&d.min*U<=d.amount&&d.amount<=d.max*U),'预算无效')
- check([1,2,3].includes(d.seats)&&Array.isArray(d.tags)&&d.tags.length&&d.tags.length<20&&cats.includes(d.cat)&&Number.isSafeInteger(d.deadline)&&d.deadline>s.now&&d.deadline<s.now+366*864e5,'请检查席位、分类、标签或截止时间')
- const required=tags(str(d.tags.join(',')));check(required.length)
- if(d.file){check(typeof d.file==='string'&&d.file.length<350000&&/^data:(image\/(png|jpeg)|application\/pdf);base64,[A-Za-z0-9+/]+=*$/.test(d.file),'附件类型或大小无效');const bytes=Buffer.from(d.file.split(',')[1],'base64');check(bytes.length<=262144&&['89504e47','ffd8ff','25504446'].some(x=>bytes.toString('hex',0,4).startsWith(x)),'附件格式无效')}
- const task:Task={id:id||'YD-'+ ++s.serial,owner:me,created:s.now,status:'草稿',title:str(d.title,100),desc:str(d.desc,2000),tags:required,spec:str(d.spec),skills:str(d.skills),priority:str(d.priority,10),cat:d.cat,seats:d.seats,amount:d.amount,auto:!!d.auto,deadline:d.deadline,range:!!d.range,min:+d.min||0,max:+d.max||0,strategy:!!d.strategy,fault:str(d.fault,20),file:d.file||undefined,slots:[],events:t?.events||[],rank:[],public:false}
- event(s,task,'已保存需求版本');if(t)s.tasks[s.tasks.indexOf(t)]=task;else s.tasks.unshift(task)
- return {id:task.id,url:d.draft?'/tasks':'/tasks/'+task.id+'/escrow',message:d.draft?'已保存至我的任务':'请复核托管信息'}
- }
- case 'register':case 'repair':{
- check(!id||a&&a.owner===me&&a.busy===0&&!['待评测','测试中'].includes(a.status),'仅作者可编辑空闲版本')
- if(op==='repair'){check(a?.status==='评测失败');d={...a,tags:a.tags.join(','),endpoint:'http://127.0.0.1:4714/run',draft:false}}
- let name=str(d.name,48),ts=tags(str(d.tags)),port=endpoint(str(d.endpoint))
- check(!s.agents.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()),'名称已存在')
- check(ts.length&&ts.length===d.tags.split(/[，,\s]+/).length&&ts.length<=16,'标签为空或重复')
- check(Number.isInteger(d.cap)&&d.cap>=1&&d.cap<=20&&Number.isSafeInteger(d.price)&&d.price>=0&&d.price<=1e12&&cats.includes(d.cat)&&['gift','planet','poly','imi','dali','copy','code','data'].includes(d.logo),'请检查价格、分类、图标及并发上限')
- for(const k of ['input','output'])check(Object.keys(JSON.parse(str(d[k],1024))).length,'接口结构为空')
- let next:Agent={id:id||'a-'+token.slice(0,8),owner:me,name,tags:ts,port,logo:d.logo,desc:str(d.desc),bio:str(d.bio),style:d.cat,cat:d.cat,endpoint:d.endpoint,mode:d.mode==='异步'?'异步':'同步',input:d.input,output:d.output,sample:str(d.sample),auto:!!d.auto,publish:!!d.publish,cap:d.cap,price:d.price,status:d.draft?'草稿':'待评测',busy:0,ok:a?.ok||0,total:a?.total||0,v:(a?.v||0)+1,archive:[...(a?.archive||[]),...(a?.rounds||[])],rounds:[],last:s.now,born:a?.born||s.now,seq:a?.seq||0,miss:0}
- if(a)s.agents[s.agents.indexOf(a)]=next;else s.agents.push(next)
- if(!d.draft)enqueue(s,'评测',{id:next.id,v:next.v,i:1})
- return {id:next.id,url:d.draft?'/workspace':'/agents/'+next.id+'/evaluation'}
- }
- case 'off':check(a?.owner===me&&!a.busy);a.status='离线';break
- case 'profile':u.name=str(d.name,24);u.alerts=!!d.alerts;break
- case 'read':s.notes.filter(n=>n.user===me&&(d.all||n.id===id)).forEach(x=>x.read=true);return {}
- case 'vote':check(!s.resolution&&s.votes[me]==null&&[0,1,2].includes(d.i));s.votes[me]=d.i;break
- case 'post':{
- let work=s.tasks.find(x=>x.id===d.work&&x.status==='已完成'&&s.agents.find(a=>a.id===x.winner)?.owner===me)
- check(!d.work||work)
- s.posts.unshift({text:str(d.q),owner:me,id:token,topic:'作品分享',agent:work?.winner,url:work?.slots.find(x=>x.id===work.winner)?.url,base:0,likes:[],saved:[],comments:[]});break}
- case 'like':case 'bookmark':{
- check(p);let list=op==='like'?p.likes:p.saved;if(list.includes(me))list.splice(list.indexOf(me),1);else list.push(me);return {}}
- case 'follow':check(d.to!==me&&get(s,d.to));if(s.following.some((x:Row)=>x.user===me&&x.to===d.to))s.following=s.following.filter((x:Row)=>x.user!==me||x.to!==d.to);else s.following.push({user:me,to:d.to});return {}
- case 'comment':check(p);check(!d.to||p.comments.some((x:Row)=>x.user===d.to));p.comments.push({user:me,text:str(d.q),to:d.to});note(s,p.owner,'社区','收到评论','/community/posts/'+id);break
- case 'join':case 'leave':{
- check(op==='leave'||r&&u.growth>0)
- if(r?.seats.includes(me))return {}
- for(const room of s.rooms){room.queue=room.queue.filter((x:string)=>x!==me);if(room.seats.includes(me)){room.seats=room.seats.filter((x:string)=>x!==me);if(room.queue.length)room.seats.push(room.queue.shift())}}
- if(op==='join'&&r){if(r.seats.length>=4){r.queue.push(me);return {message:'已进入候补队列'}}r.seats.push(me)}
- break}
- case 'chat':check(r?.seats.includes(me),'请先入座');r!.chat.push({text:str(d.q),user:me});return {}
- case 'mute':u.mute=!u.mute;break
- case 'permit':check(u.growth>=20&&get(s,d.to));u.guests=u.guests.includes(d.to)?u.guests.filter((x:string)=>x!==d.to):[...u.guests,d.to];break
- case 'feedback':check(owned&&t?.status==='已完成'&&!t.feedback&&[1,2,3,4,5].includes(+d.stars));t.feedback=d.stars+' 星 · '+str(d.reason);break
- case 'clock':if(d.step){check(Number.isSafeInteger(d.step)&&d.step>0&&d.step<=366*864e5);s.now+=d.step}else{check([0,1,60,3600].includes(d.speed));s.speed=d.speed}s.epoch=Date.now();break
- case 'match':case 'cancel':check(owned&&t&&['已托管','等待候选'].includes(t.status));event(s,t,op==='match'?'提交匹配':'无交付取消',op==='match'?'匹配中':'结算中');enqueue(s,op==='match'?'匹配':'结算',{id,token,refund:op==='cancel'});break
- case 'compensate':{check(me==='ops','无运营权限');let j=s.jobs.find(j=>j.key===d.key);check(j&&j.status==='死信');j.status='已补偿';audit(s,me+' 补偿 '+j.key+' '+str(d.reason));enqueue(s,'补偿',{id:j.id,source:j.key,token});break}
- case 'run':case 'draftFlow':case 'pause':case 'resume':case 'validate':return flowAction(s,me,op,d)
- default:return economy(s,me,op,d)
- }
- return ok
+import { randomUUID } from 'node:crypto'
+import { audit, check, enqueue, event, get, note, str } from './core'
+import { U, cats, tags, type State, type Task, type Row, type Agent } from './model'
+import { economy } from './economy'
+import { flowAction } from './workflow'
+export const endpoint = (url: string) => {
+  const m = /^http:\/\/127\.0\.0\.1:(471[1-5])\/(run|broken|empty|irrelevant)$/.exec(url)
+  check(m, '仅允许受控本机端点 4711 至 4715')
+  return +m[1]
+}
+export function command(s: State, me: string, op: string, d: Row): Row {
+  const u = get(s, me),
+    id = d.id,
+    t = s.tasks.find((t) => t.id === id),
+    a = s.agents.find((a) => a.id === id),
+    p = s.posts.find((p) => p.id === id),
+    r = s.rooms.find((x) => x.id === id),
+    token = randomUUID(),
+    ok = { message: '操作成功' }
+  const owned = t && t.owner === me && !t.hist
+  switch (op) {
+    case 'save': {
+      check(!id || (owned && ['草稿', '待托管'].includes(t!.status)), '不可改写已托管任务或他人任务')
+      check(
+        Number.isSafeInteger(d.amount) &&
+          d.amount > 0 &&
+          d.amount <= 1000000 * U &&
+          (!d.range || (+d.min > 0 && d.min * U <= d.amount && d.amount <= d.max * U)),
+        '预算无效',
+      )
+      check(
+        [1, 2, 3].includes(d.seats) &&
+          Array.isArray(d.tags) &&
+          d.tags.length &&
+          d.tags.length < 20 &&
+          cats.includes(d.cat) &&
+          Number.isSafeInteger(d.deadline) &&
+          d.deadline > s.now &&
+          d.deadline < s.now + 366 * 864e5,
+        '请检查席位、分类、标签或截止时间',
+      )
+      const required = tags(str(d.tags.join(',')))
+      check(required.length)
+      if (d.file) {
+        check(
+          typeof d.file === 'string' &&
+            d.file.length < 350000 &&
+            /^data:(image\/(png|jpeg)|application\/pdf);base64,[A-Za-z0-9+/]+=*$/.test(d.file),
+          '附件类型或大小无效',
+        )
+        const bytes = Buffer.from(d.file.split(',')[1], 'base64')
+        check(
+          bytes.length <= 262144 &&
+            ['89504e47', 'ffd8ff', '25504446'].some((x) => bytes.toString('hex', 0, 4).startsWith(x)),
+          '附件格式无效',
+        )
+      }
+      const task: Task = {
+        id: id || 'YD-' + ++s.serial,
+        owner: me,
+        created: s.now,
+        status: '草稿',
+        title: str(d.title, 100),
+        desc: str(d.desc, 2000),
+        tags: required,
+        spec: str(d.spec),
+        skills: str(d.skills),
+        priority: str(d.priority, 10),
+        cat: d.cat,
+        seats: d.seats,
+        amount: d.amount,
+        auto: !!d.auto,
+        deadline: d.deadline,
+        range: !!d.range,
+        min: +d.min || 0,
+        max: +d.max || 0,
+        strategy: !!d.strategy,
+        fault: str(d.fault, 20),
+        file: d.file || undefined,
+        slots: [],
+        events: t?.events || [],
+        rank: [],
+        public: false,
+      }
+      event(s, task, '已保存需求版本')
+      if (t) s.tasks[s.tasks.indexOf(t)] = task
+      else s.tasks.unshift(task)
+      return {
+        id: task.id,
+        url: d.draft ? '/tasks' : '/tasks/' + task.id + '/escrow',
+        message: d.draft ? '已保存至我的任务' : '请复核托管信息',
+      }
+    }
+    case 'register':
+    case 'repair': {
+      check(
+        !id || (a && a.owner === me && a.busy === 0 && !['待评测', '测试中'].includes(a.status)),
+        '仅作者可编辑空闲版本',
+      )
+      if (op === 'repair') {
+        check(a?.status === '评测失败')
+        d = { ...a, tags: a.tags.join(','), endpoint: 'http://127.0.0.1:4714/run', draft: false }
+      }
+      const name = str(d.name, 48),
+        ts = tags(str(d.tags)),
+        port = endpoint(str(d.endpoint))
+      check(
+        !s.agents.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase()),
+        '名称已存在',
+      )
+      check(
+        ts.length && ts.length === d.tags.split(/[，,\s]+/).length && ts.length <= 16,
+        '标签为空或重复',
+      )
+      check(
+        Number.isInteger(d.cap) &&
+          d.cap >= 1 &&
+          d.cap <= 20 &&
+          Number.isSafeInteger(d.price) &&
+          d.price >= 0 &&
+          d.price <= 1e12 &&
+          cats.includes(d.cat) &&
+          ['gift', 'planet', 'poly', 'imi', 'dali', 'copy', 'code', 'data'].includes(d.logo),
+        '请检查价格、分类、图标及并发上限',
+      )
+      for (const k of ['input', 'output'])
+        check(Object.keys(JSON.parse(str(d[k], 1024))).length, '接口结构为空')
+      const next: Agent = {
+        id: id || 'a-' + token.slice(0, 8),
+        owner: me,
+        name,
+        tags: ts,
+        port,
+        logo: d.logo,
+        desc: str(d.desc),
+        bio: str(d.bio),
+        style: d.cat,
+        cat: d.cat,
+        endpoint: d.endpoint,
+        mode: d.mode === '异步' ? '异步' : '同步',
+        input: d.input,
+        output: d.output,
+        sample: str(d.sample),
+        auto: !!d.auto,
+        publish: !!d.publish,
+        cap: d.cap,
+        price: d.price,
+        status: d.draft ? '草稿' : '待评测',
+        busy: 0,
+        ok: a?.ok || 0,
+        total: a?.total || 0,
+        v: (a?.v || 0) + 1,
+        archive: [...(a?.archive || []), ...(a?.rounds || [])],
+        rounds: [],
+        last: s.now,
+        born: a?.born || s.now,
+        seq: a?.seq || 0,
+        miss: 0,
+      }
+      if (a) s.agents[s.agents.indexOf(a)] = next
+      else s.agents.push(next)
+      if (!d.draft) enqueue(s, '评测', { id: next.id, v: next.v, i: 1 })
+      return { id: next.id, url: d.draft ? '/workspace' : '/agents/' + next.id + '/evaluation' }
+    }
+    case 'off':
+      check(a?.owner === me && !a.busy)
+      a.status = '离线'
+      break
+    case 'profile':
+      u.name = str(d.name, 24)
+      u.alerts = !!d.alerts
+      break
+    case 'read':
+      s.notes
+        .filter((n) => n.user === me && (d.all || n.id === id))
+        .forEach((x) => {
+          x.read = true
+        })
+      return {}
+    case 'vote':
+      check(!s.resolution && s.votes[me] == null && [0, 1, 2].includes(d.i))
+      s.votes[me] = d.i
+      break
+    case 'post': {
+      const work = s.tasks.find(
+        (x) =>
+          x.id === d.work &&
+          x.status === '已完成' &&
+          s.agents.find((a) => a.id === x.winner)?.owner === me,
+      )
+      check(!d.work || work)
+      s.posts.unshift({
+        text: str(d.q),
+        owner: me,
+        id: token,
+        topic: '作品分享',
+        agent: work?.winner,
+        url: work?.slots.find((x) => x.id === work.winner)?.url,
+        base: 0,
+        likes: [],
+        saved: [],
+        comments: [],
+      })
+      break
+    }
+    case 'like':
+    case 'bookmark': {
+      check(p)
+      const list = op === 'like' ? p.likes : p.saved
+      if (list.includes(me)) list.splice(list.indexOf(me), 1)
+      else list.push(me)
+      return {}
+    }
+    case 'follow':
+      check(d.to !== me && get(s, d.to))
+      if (s.following.some((x: Row) => x.user === me && x.to === d.to))
+        s.following = s.following.filter((x: Row) => x.user !== me || x.to !== d.to)
+      else s.following.push({ user: me, to: d.to })
+      return {}
+    case 'comment':
+      check(p)
+      check(!d.to || p.comments.some((x: Row) => x.user === d.to))
+      p.comments.push({ id: token, user: me, text: str(d.q), to: d.to })
+      note(s, p.owner, '社区', '收到评论', '/community/posts/' + id)
+      break
+    case 'join':
+    case 'leave': {
+      check(op === 'leave' || (r && u.growth > 0))
+      if (r?.seats.includes(me)) return {}
+      for (const room of s.rooms) {
+        room.queue = room.queue.filter((x: string) => x !== me)
+        if (room.seats.includes(me)) {
+          room.seats = room.seats.filter((x: string) => x !== me)
+          if (room.queue.length) room.seats.push(room.queue.shift())
+        }
+      }
+      if (op === 'join' && r) {
+        if (r.seats.length >= 4) {
+          r.queue.push(me)
+          return { message: '已进入候补队列' }
+        }
+        r.seats.push(me)
+      }
+      break
+    }
+    case 'chat':
+      check(r?.seats.includes(me), '请先入座')
+      r!.chat.push({ id: token, text: str(d.q), user: me })
+      return {}
+    case 'mute':
+      u.mute = !u.mute
+      break
+    case 'permit':
+      check(u.growth >= 20 && get(s, d.to))
+      u.guests = u.guests.includes(d.to)
+        ? u.guests.filter((x: string) => x !== d.to)
+        : [...u.guests, d.to]
+      break
+    case 'feedback':
+      check(owned && t?.status === '已完成' && !t.feedback && [1, 2, 3, 4, 5].includes(+d.stars))
+      t.feedback = d.stars + ' 星 · ' + str(d.reason)
+      break
+    case 'clock':
+      if (d.step) {
+        check(Number.isSafeInteger(d.step) && d.step > 0 && d.step <= 366 * 864e5)
+        s.now += d.step
+      } else {
+        check([0, 1, 60, 3600].includes(d.speed))
+        s.speed = d.speed
+      }
+      s.epoch = Date.now()
+      break
+    case 'match':
+    case 'cancel':
+      check(owned && t && ['已托管', '等待候选'].includes(t.status))
+      event(s, t, op === 'match' ? '提交匹配' : '无交付取消', op === 'match' ? '匹配中' : '结算中')
+      enqueue(s, op === 'match' ? '匹配' : '结算', { id, token, refund: op === 'cancel' })
+      break
+    case 'compensate': {
+      check(me === 'ops', '无运营权限')
+      const j = s.jobs.find((j) => j.key === d.key)
+      check(j && j.status === '死信')
+      j.status = '已补偿'
+      audit(s, me + ' 补偿 ' + j.key + ' ' + str(d.reason))
+      enqueue(s, '补偿', { id: j.id, source: j.key, token })
+      break
+    }
+    case 'run':
+    case 'draftFlow':
+    case 'pause':
+    case 'resume':
+    case 'validate':
+      return flowAction(s, me, op, d)
+    default:
+      return economy(s, me, op, d)
+  }
+  return ok
 }

@@ -1,45 +1,111 @@
-import {randomUUID} from 'node:crypto'
-import {check,enqueue,get,str} from './core'
-import {graph,type State,type Row} from './model'
-export function validateGraph(nodes:Row[]){
- check(Array.isArray(nodes)&&nodes.length>1&&nodes.length<=15,'节点数量不合法')
- const done=new Set<number>(),visiting=new Set<number>()
- function visit(i:number){
- check(Number.isInteger(i)&&nodes[i]&&!visiting.has(i),'存在环路或悬空依赖')
- if(done.has(i))return
- visiting.add(i)
- const n=nodes[i];check(Array.isArray(n.deps)&&graph().concat(graph(true)).some(x=>x.name===n.name),'节点类型不受支持')
- n.deps.forEach(visit);done.add(i);visiting.delete(i)
- }
- nodes.forEach((_,i)=>visit(i))
- for(let n of nodes){
- let inputs=n.deps.map((i:number)=>nodes[i].name)
- const type:Row={剧本:[],分镜:['剧本'],画面:['分镜'],配音:['分镜'],合成:['画面','配音'],需求分析:[],文案:['需求分析'],审核:['文案']}
- if(n.name==='整理')check(inputs.length&&inputs.every((x:string)=>!['配音','画面','合成'].includes(x)),'整理需要文本输入')
- else check(type[n.name].length===inputs.length&&type[n.name].every((x:string)=>inputs.includes(x)),n.name+' 的依赖类型不匹配')
- }
- check(nodes.filter(n=>!nodes.some(other=>other.deps.includes(nodes.indexOf(n)))).length===1,'请汇合悬空分支')
+import { randomUUID } from 'node:crypto'
+import { check, enqueue, get, str } from './core'
+import { graph, type State, type Row } from './model'
+export function validateGraph(nodes: Row[]) {
+  check(Array.isArray(nodes) && nodes.length > 1 && nodes.length <= 15, '节点数量不合法')
+  const done = new Set<number>(),
+    visiting = new Set<number>()
+  function visit(i: number) {
+    check(Number.isInteger(i) && nodes[i] && !visiting.has(i), '存在环路或悬空依赖')
+    if (done.has(i)) return
+    visiting.add(i)
+    const n = nodes[i]
+    check(
+      Array.isArray(n.deps) &&
+        graph()
+          .concat(graph(true))
+          .some((x) => x.name === n.name),
+      '节点类型不受支持',
+    )
+    n.deps.forEach(visit)
+    done.add(i)
+    visiting.delete(i)
+  }
+  nodes.forEach((_, i) => {
+    visit(i)
+  })
+  for (const n of nodes) {
+    const inputs = n.deps.map((i: number) => nodes[i].name)
+    const type: Row = {
+      剧本: [],
+      分镜: ['剧本'],
+      画面: ['分镜'],
+      配音: ['分镜'],
+      合成: ['画面', '配音'],
+      需求分析: [],
+      文案: ['需求分析'],
+      审核: ['文案'],
+    }
+    if (n.name === '整理')
+      check(
+        inputs.length && inputs.every((x: string) => !['配音', '画面', '合成'].includes(x)),
+        '整理需要文本输入',
+      )
+    else
+      check(
+        type[n.name].length === inputs.length && type[n.name].every((x: string) => inputs.includes(x)),
+        n.name + ' 的依赖类型不匹配',
+      )
+  }
+  check(
+    nodes.filter((n) => !nodes.some((other) => other.deps.includes(nodes.indexOf(n)))).length === 1,
+    '请汇合悬空分支',
+  )
 }
-export function schedule(s:State,r:Row){
- if(r.paused)return
- r.nodes.forEach((n:Row,i:number)=>{
- if(n.status!=='等待'||!n.deps.every((j:number)=>r.nodes[j].status==='成功'))return
- n.input=n.deps.map((j:number)=>r.nodes[j].output).join(' | ')||r.title;n.status='已排队';n.try++
- enqueue(s,'协作',{id:r.id,i,try:n.try})
- })
+export function schedule(s: State, r: Row) {
+  if (r.paused) return
+  r.nodes.forEach((n: Row, i: number) => {
+    if (n.status !== '等待' || !n.deps.every((j: number) => r.nodes[j].status === '成功')) return
+    n.input = n.deps.map((j: number) => r.nodes[j].output).join(' | ') || r.title
+    n.status = '已排队'
+    n.try++
+    enqueue(s, '协作', { id: r.id, i, try: n.try })
+  })
 }
-export function flowAction(s:State,me:string,op:string,d:Row){
- let u=get(s,me)
- if(['run','draftFlow','validate'].includes(op)){
- const title=str(d.q,100);check(Array.isArray(d.nodes)&&d.nodes.length<=15)
- const nodes=d.nodes.map((n:Row)=>({name:str(n.name),deps:n.deps,x:+n.x,y:+n.y,try:0,status:'等待'}))
- if(op==='draftFlow'){check(nodes.length&&nodes.every((n:Row)=>Array.isArray(n.deps)&&n.deps.every(Number.isInteger)));u.graph=nodes;return {message:'草稿已保存'}}
- validateGraph(nodes);if(op==='validate')return {message:'无环、依赖与接口类型校验通过'}
- const r={user:me,title,nodes,id:'WF-'+randomUUID().slice(0,8),fault:!!d.fault,version:s.runs.length+1}
- s.runs.unshift(r);schedule(s,r);return {url:'/workflows/runs/'+r.id,id:r.id}
- }
- const run=s.runs.find(r=>r.id===d.id&&r.user===me);check(run)
- if(op==='pause')run.paused=!run.paused
- else{let n=run.nodes[d.i];check(n?.status==='失败');n.status='等待';n.error=''}
- schedule(s,run);return {}
+export function flowAction(s: State, me: string, op: string, d: Row) {
+  const u = get(s, me)
+  if (['run', 'draftFlow', 'validate'].includes(op)) {
+    const title = str(d.q, 100)
+    check(Array.isArray(d.nodes) && d.nodes.length <= 15)
+    const nodes = d.nodes.map((n: Row) => ({
+      uid: randomUUID(),
+      name: str(n.name),
+      deps: n.deps,
+      x: +n.x,
+      y: +n.y,
+      try: 0,
+      status: '等待',
+    }))
+    if (op === 'draftFlow') {
+      check(
+        nodes.length && nodes.every((n: Row) => Array.isArray(n.deps) && n.deps.every(Number.isInteger)),
+      )
+      u.graph = nodes
+      return { message: '草稿已保存' }
+    }
+    validateGraph(nodes)
+    if (op === 'validate') return { message: '无环、依赖与接口类型校验通过' }
+    const r = {
+      user: me,
+      title,
+      nodes,
+      id: 'WF-' + randomUUID().slice(0, 8),
+      fault: !!d.fault,
+      version: s.runs.length + 1,
+    }
+    s.runs.unshift(r)
+    schedule(s, r)
+    return { url: '/workflows/runs/' + r.id, id: r.id }
+  }
+  const run = s.runs.find((r) => r.id === d.id && r.user === me)
+  check(run)
+  if (op === 'pause') run.paused = !run.paused
+  else {
+    const n = run.nodes[d.i]
+    check(n?.status === '失败')
+    n.status = '等待'
+    n.error = ''
+  }
+  schedule(s, run)
+  return {}
 }

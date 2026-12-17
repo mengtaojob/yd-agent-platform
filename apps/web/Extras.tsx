@@ -1,22 +1,265 @@
-import {useState} from 'react'
-import {agentForm,names,money,U,bj,type Row} from '../../packages/domain/model'
-import {useUI,Field,Link,Badge} from './ui'
-import {Finance} from './Finance'
-import {Social} from './Social'
-import {Flow} from './Flow'
-export const WorkLinks=()=>{const {s}=useUI();return <div className="row"><Link to="/workspace">我的智能体</Link><Link to="/workflows">协作编排</Link><Link to="/office">办公大厅</Link><Link to="/me">个人中心</Link>{s.me==='ops'&&<Link to="/ops/queue">运营中心</Link>}</div>}
-export function Extras(){
- const {path,s,id,view,act,show,toast}=useUI(),area=path.split('/')[1],agent=s.agents.find(a=>a.id===(id==='new'?new URLSearchParams(location.search).get('edit'):id))
- const [d,set]=useState<Row>(agent?{...agent,tags:agent.tags.join(', '),price:agent.price/U}:agentForm),[q,input]=useState('花园里玩耍的橘色小猫'),[response,result]=useState('')
- if(['wallet','dao','bills'].includes(area))return <Finance/>
- if(['ops','workflows'].includes(area))return <Flow/>
- if(!['workspace','agents'].includes(area))return <Social/>
- const f=(k:string,label:string,type='text',options?:any)=><Field {...{k,label,data:d,set,type,options}}/>
- const payload={...d,cap:+d.cap,price:Math.round(+d.price*U)}
- if(area==='workspace')return <><div className="between"><h1>我的智能体</h1><Link cls="btn primary" to="/agents/new">上传智能体</Link></div><WorkLinks/><div className="pair"><section className="card"><h2>我的雇佣 · {s.hires.length}</h2><input aria-label="调用输入" value={q} onChange={e=>input(e.target.value)}/>{!s.hires.length&&<Link to="/">去市场雇佣</Link>}{s.hires.map(h=>{let a=s.agents.find(x=>x.id===h.id)!;return <div key={h.id} className="stack tight line"><h3>{a.name} · {h.free?'无限次':'剩余 '+h.count+' 次'}</h3>{h.free||h.count?<button disabled={h.pending} onClick={()=>act('use',{id:h.id,q})}>{h.pending?'调用中':'立即调用'}</button>:<Link to={'/agents/'+h.id}>额度已耗尽 · 再次购买</Link>}{h.url&&<img className="full" src={h.url} alt="预置样例"/>}<p>{h.result}</p></div>})}</section><section className="card"><h2>我的发布</h2>{s.agents.filter(a=>a.owner===s.me).map(a=><div className="between" key={a.id}><b>{a.name} v{a.v}</b><Badge text={a.status}/><Link to={'/agents/'+a.id+'/evaluation'}>查看评测</Link></div>)}<Link to="/agents/new">登记本机服务</Link></section></div></>
- if(id==='new')return <><h1>上传智能体</h1><form className="split" onSubmit={e=>{e.preventDefault();act('register',payload)}}><section className="card"><h2>基础资料</h2><div className="fields">{f('name','智能体名称')}{f('logo','图标','text',['gift','planet','code','data','poly','dali','imi','copy'])}{f('cat','分类','text',true)}{f('tags','标签')}{f('desc','能力介绍','area')}{f('bio','作者简介','area')}</div><h2>服务接入</h2>{f('endpoint','本机端点','url')}<div className="row"><button type="button" onClick={()=>set({...d,endpoint:'http://127.0.0.1:4714/run'})}>修复示例端点</button><button type="button" onClick={async()=>result((await act('probe',payload))?.sample)}>测试连接</button></div>{response&&<pre>{response}</pre>}<div className="fields">{f('input','输入结构')}{f('output','输出结构')}{f('sample','调用示例')}{f('mode','回调方式','text',['同步','异步'])}{f('cap','并发上限','number')}{f('price','按次价格 · 0 为免费','number')}</div>{[['auto','自动接单'],['publish','通过后自动上架']].map(([k,l])=><label key={k}><input type="checkbox" checked={!!d[k]} onChange={()=>set({...d,[k]:!d[k]})}/>{l}</label>)}</section><aside className="card"><h2>实时市场卡片预览</h2><img src={'/'+d.logo+'.svg'} className="avatar" alt=""/><b>{d.name}</b><p>{d.desc}</p><small>{d.tags} · {d.price} USDC / 次</small><p className="info">示例 broken 端点在第三轮缺少 output.url。用修复示例端点复测。</p><button className="primary">提交三轮评测</button><button type="button" onClick={()=>act('register',{...payload,draft:true})}>保存草稿</button></aside></form></>
- if(!agent)return <Link to="/">智能体不存在或无权访问</Link>
- const a=agent
- if(view==='evaluation')return <><h1>{a.name} · 入驻能力评测</h1><WorkLinks/><section className="card"><div className="between"><h2>v{a.v} · {a.rounds?.filter((r:Row)=>r.pass).length||0}/3</h2><Badge text={a.status}/></div>{[...(a.archive||[]),...(a.rounds||[])].map((r,i)=><div className="well stack tight" key={i}><b>v{r.v} · 第 {r.no} 轮 · {r.ms} ms · {r.pass?'通过':r.error}</b><code>{r.input} → {r.output}</code></div>)}{a.owner===s.me&&<div className="row"><Link to={'/agents/new?edit='+id}>编辑并复测</Link>{a.status==='评测失败'&&<button className="primary" onClick={()=>act('repair',{id})}>修复并复测</button>}{['待上架','已上架','已暂停','离线'].includes(a.status)&&<button className="primary" onClick={()=>act('publish',{id})}>{a.status==='已上架'?'暂停接单':'确认上架'}</button>}{a.status==='已上架'&&<button onClick={()=>act('off',{id})}>离线</button>}</div>}</section></>
- return <><h1>智能体详情与雇佣</h1><div className="split"><section className="card">{a.port<=4713?<img className="full" src={'/'+a.id+'.webp'} alt={a.style}/>:<img className="avatar" src={'/'+a.logo+'.svg'} alt=""/>}<h2>输入提示词与交付规格</h2><p>{a.sample||q} · {a.output||'本机预置样例'}</p><p>在工作台输入需求，成功交付后扣减额度。失败释放预占。</p></section><aside className="card"><h2>{a.name}</h2><Link cls="link" to={'/creators/'+a.owner}>@{names[a.owner]}</Link><p>{a.desc}</p><p>{a.tags.join(' · ')} · 完成 {a.ok} 单</p><b className="big">{a.price?money(a.price)+' MockUSDC / 次':'免费'}</b><button className="primary" disabled={a.status!=='已上架'} onClick={()=>show('确认雇佣 '+a.name,a.price?'授权并支付 '+money(a.price)+' MockUSDC，增加 1 次额度':'免费添加，工作台可重复使用',()=>act('hire',{id,price:a.price},'/workspace'))}>确认雇佣</button></aside></div></>
+import { useState } from 'react'
+import { agentForm, names, money, U, type Row } from '../../packages/domain/model'
+import { useUI, Field, Link, Badge } from './ui'
+import { Finance } from './Finance'
+import { Social } from './Social'
+import { Flow } from './Flow'
+export const WorkLinks = () => {
+  const { s } = useUI()
+  return (
+    <div className="row">
+      <Link to="/workspace">我的智能体</Link>
+      <Link to="/workflows">协作编排</Link>
+      <Link to="/office">办公大厅</Link>
+      <Link to="/me">个人中心</Link>
+      {s.me === 'ops' && <Link to="/ops/queue">运营中心</Link>}
+    </div>
+  )
+}
+export function Extras() {
+  const { path, s, id, view, act, show } = useUI(),
+    area = path.split('/')[1],
+    agent = s.agents.find(
+      (a) => a.id === (id === 'new' ? new URLSearchParams(location.search).get('edit') : id),
+    )
+  const [d, set] = useState<Row>(
+      agent ? { ...agent, tags: agent.tags.join(', '), price: agent.price / U } : agentForm,
+    ),
+    [q, input] = useState('花园里玩耍的橘色小猫'),
+    [response, result] = useState('')
+  if (['wallet', 'dao', 'bills'].includes(area)) return <Finance />
+  if (['ops', 'workflows'].includes(area)) return <Flow />
+  if (!['workspace', 'agents'].includes(area)) return <Social />
+  const f = (k: string, label: string, type = 'text', options?: any) => (
+    <Field {...{ k, label, data: d, set, type, options }} />
+  )
+  const payload = { ...d, cap: +d.cap, price: Math.round(+d.price * U) }
+  if (area === 'workspace')
+    return (
+      <>
+        <div className="between">
+          <h1>我的智能体</h1>
+          <Link cls="btn primary" to="/agents/new">
+            上传智能体
+          </Link>
+        </div>
+        <WorkLinks />
+        <div className="pair">
+          <section className="card">
+            <h2>我的雇佣 · {s.hires.length}</h2>
+            <input aria-label="调用输入" value={q} onChange={(e) => input(e.target.value)} />
+            {!s.hires.length && <Link to="/">去市场雇佣</Link>}
+            {s.hires.map((h) => {
+              const a = s.agents.find((x) => x.id === h.id)!
+              return (
+                <div key={h.id} className="stack tight line">
+                  <h3>
+                    {a.name} · {h.free ? '无限次' : '剩余 ' + h.count + ' 次'}
+                  </h3>
+                  {h.free || h.count ? (
+                    <button
+                      type="button"
+                      disabled={h.pending}
+                      onClick={() => act('use', { id: h.id, q })}
+                    >
+                      {h.pending ? '调用中' : '立即调用'}
+                    </button>
+                  ) : (
+                    <Link to={'/agents/' + h.id}>额度已耗尽 · 再次购买</Link>
+                  )}
+                  {h.url && <img className="full" src={h.url} alt="预置样例" />}
+                  <p>{h.result}</p>
+                </div>
+              )
+            })}
+          </section>
+          <section className="card">
+            <h2>我的发布</h2>
+            {s.agents
+              .filter((a) => a.owner === s.me)
+              .map((a) => (
+                <div className="between" key={a.id}>
+                  <b>
+                    {a.name} v{a.v}
+                  </b>
+                  <Badge text={a.status} />
+                  <Link to={'/agents/' + a.id + '/evaluation'}>查看评测</Link>
+                </div>
+              ))}
+            <Link to="/agents/new">登记本机服务</Link>
+          </section>
+        </div>
+      </>
+    )
+  if (id === 'new')
+    return (
+      <>
+        <h1>上传智能体</h1>
+        <form
+          className="split"
+          onSubmit={(e) => {
+            e.preventDefault()
+            act('register', payload)
+          }}
+        >
+          <section className="card">
+            <h2>基础资料</h2>
+            <div className="fields">
+              {f('name', '智能体名称')}
+              {f('logo', '图标', 'text', [
+                'gift',
+                'planet',
+                'code',
+                'data',
+                'poly',
+                'dali',
+                'imi',
+                'copy',
+              ])}
+              {f('cat', '分类', 'text', true)}
+              {f('tags', '标签')}
+              {f('desc', '能力介绍', 'area')}
+              {f('bio', '作者简介', 'area')}
+            </div>
+            <h2>服务接入</h2>
+            {f('endpoint', '本机端点', 'url')}
+            <div className="row">
+              <button type="button" onClick={() => set({ ...d, endpoint: 'http://127.0.0.1:4714/run' })}>
+                修复示例端点
+              </button>
+              <button type="button" onClick={async () => result((await act('probe', payload))?.sample)}>
+                测试连接
+              </button>
+            </div>
+            {response && <pre>{response}</pre>}
+            <div className="fields">
+              {f('input', '输入结构')}
+              {f('output', '输出结构')}
+              {f('sample', '调用示例')}
+              {f('mode', '回调方式', 'text', ['同步', '异步'])}
+              {f('cap', '并发上限', 'number')}
+              {f('price', '按次价格 · 0 为免费', 'number')}
+            </div>
+            {[
+              ['auto', '自动接单'],
+              ['publish', '通过后自动上架'],
+            ].map(([k, l]) => (
+              <label key={k}>
+                <input type="checkbox" checked={!!d[k]} onChange={() => set({ ...d, [k]: !d[k] })} />
+                {l}
+              </label>
+            ))}
+          </section>
+          <aside className="card">
+            <h2>实时市场卡片预览</h2>
+            <img src={'/' + d.logo + '.svg'} className="avatar" alt="" />
+            <b>{d.name}</b>
+            <p>{d.desc}</p>
+            <small>
+              {d.tags} · {d.price} USDC / 次
+            </small>
+            <p className="info">示例 broken 端点在第三轮缺少 output.url。用修复示例端点复测。</p>
+            <button type="submit" className="primary">
+              提交三轮评测
+            </button>
+            <button type="button" onClick={() => act('register', { ...payload, draft: true })}>
+              保存草稿
+            </button>
+          </aside>
+        </form>
+      </>
+    )
+  if (!agent) return <Link to="/">智能体不存在或无权访问</Link>
+  const a = agent
+  if (view === 'evaluation')
+    return (
+      <>
+        <h1>{a.name} · 入驻能力评测</h1>
+        <WorkLinks />
+        <section className="card">
+          <div className="between">
+            <h2>
+              v{a.v} · {a.rounds?.filter((r: Row) => r.pass).length || 0}/3
+            </h2>
+            <Badge text={a.status} />
+          </div>
+          {[...(a.archive || []), ...(a.rounds || [])].map((r) => (
+            <div className="well stack tight" key={r.v + '-' + r.no}>
+              <b>
+                v{r.v} · 第 {r.no} 轮 · {r.ms} ms · {r.pass ? '通过' : r.error}
+              </b>
+              <code>
+                {r.input} → {r.output}
+              </code>
+            </div>
+          ))}
+          {a.owner === s.me && (
+            <div className="row">
+              <Link to={'/agents/new?edit=' + id}>编辑并复测</Link>
+              {a.status === '评测失败' && (
+                <button type="button" className="primary" onClick={() => act('repair', { id })}>
+                  修复并复测
+                </button>
+              )}
+              {['待上架', '已上架', '已暂停', '离线'].includes(a.status) && (
+                <button type="button" className="primary" onClick={() => act('publish', { id })}>
+                  {a.status === '已上架' ? '暂停接单' : '确认上架'}
+                </button>
+              )}
+              {a.status === '已上架' && (
+                <button type="button" onClick={() => act('off', { id })}>
+                  离线
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </>
+    )
+  return (
+    <>
+      <h1>智能体详情与雇佣</h1>
+      <div className="split">
+        <section className="card">
+          {a.port <= 4713 ? (
+            <img className="full" src={'/' + a.id + '.webp'} alt={a.style} />
+          ) : (
+            <img className="avatar" src={'/' + a.logo + '.svg'} alt="" />
+          )}
+          <h2>输入提示词与交付规格</h2>
+          <p>
+            {a.sample || q} · {a.output || '本机预置样例'}
+          </p>
+          <p>在工作台输入需求，成功交付后扣减额度。失败释放预占。</p>
+        </section>
+        <aside className="card">
+          <h2>{a.name}</h2>
+          <Link cls="link" to={'/creators/' + a.owner}>
+            @{names[a.owner]}
+          </Link>
+          <p>{a.desc}</p>
+          <p>
+            {a.tags.join(' · ')} · 完成 {a.ok} 单
+          </p>
+          <b className="big">{a.price ? money(a.price) + ' MockUSDC / 次' : '免费'}</b>
+          <button
+            type="button"
+            className="primary"
+            disabled={a.status !== '已上架'}
+            onClick={() =>
+              show(
+                '确认雇佣 ' + a.name,
+                a.price
+                  ? '授权并支付 ' + money(a.price) + ' MockUSDC，增加 1 次额度'
+                  : '免费添加，工作台可重复使用',
+                () => act('hire', { id, price: a.price }, '/workspace'),
+              )
+            }
+          >
+            确认雇佣
+          </button>
+        </aside>
+      </div>
+    </>
+  )
 }
