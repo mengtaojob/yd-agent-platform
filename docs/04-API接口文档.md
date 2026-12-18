@@ -10,17 +10,20 @@ curl -fsS -b .local/session.cookie -H 'Content-Type: application/json' \
   -H "Idempotency-Key: $(uuidgen)" -d '{"who":"clay"}' "$base/api/switch" > .local/author.json
 ```
 
+浏览器写请求附带 X-YD-Context（用户 ID、斜杠和场景代际），对既有任务传 expectedVersion。旧标签页与过期草稿提交将被拒绝。GET /api/state 可选 X-YD-Events，值为 `用户/场景代际/任务号/末序号/追踪号`。服务端先过滤可见任务，核验通过后仅该任务 events 省略已有前缀，eventCursor 原样返回。失配时按完整时间线处理。
+
 成功响应包含最新授权范围内的 state，部分返回 id、message 或 url。同键异体冲突时返回 409，权限拒绝可返回 403，例如 `{"code":"YD_REJECTED","message":"无运营权限","retry":false,"trace":"…"}`。超时先看 state.confirming 和相同订单状态。probe 是只读试连，每次发起一次调用。
 
 |操作|主要请求字段与限制|
 |---|---|
 |switch / scene / clock / connect|who，scene，speed 或 step，空对象切换钱包。仅 SIM 可 reset 且要求 confirm 为 true|
 |probe / register / repair / publish / off|endpoint 与 sample，完整 [agentForm](../packages/domain/model.ts) 加整数 price，之后按 id 操作。publish 对已上架项执行暂停|
+|moderate / restrict / policy|运营专用。复核和限制需要 id、v、reason 以及 pass 或 restrict 布尔值，评分配置提交完整参数、version 与 reason|
 |hire / use|id 与最小单位 price，id 与 q。付费购买和额度使用分开|
 |save|按 taskForm 将 tags 转成数组，deadline 转 UTC 毫秒，amount 转整数微单位，可选 id、draft 和小附件 file|
-|authorize / revoke / lock / match / cancel|任务 id，按状态执行。已托管不允许改价|
+|authorize / revoke / lock / match / cancel|任务 id，按状态执行。已托管不允许改价。无候选演练可在等待候选时用 match 加 restore=true 恢复服务|
 |yield / block / retryPay|任务 id，注入演示收益、模拟赎回失败、恢复|
-|accept / feedback|id 与 choice 为有效 Agent ID，评价用 stars 与 reason|
+|accept / feedback|id 与 choice 为有效 Agent ID，评价用 stars、satisfaction（满意、一般、不满意）与 reason|
 |dispute / proof / judge / revise / recheck|开案用任务 id、choice、reason、proof。其后用案件 id 和 q、i 或 pass。i 按退款、放款、补交对应 0、1、2|
 |vote / claim|一般治理 i 为赞成、反对或弃权序号。领取用奖励来源 key|
 |draftFlow / validate / run / pause / resume|q、nodes、fault，暂停或继续传运行 id，局部重试另传节点 i|

@@ -10,6 +10,11 @@ stateDiagram-v2
   测试中 --> 评测失败
   评测失败 --> 待评测: 修复并升版
   测试中 --> 待上架: 三轮通过
+  测试中 --> 待人工复核: 作者申请且三轮通过
+  待人工复核 --> 待上架: 独立运营通过
+  待人工复核 --> 评测失败: 退回修改
+  已上架 --> 受限: 运营限制新接单
+  受限 --> 已暂停: 运营解除
   待上架 --> 已上架: 作者确认或自动上架
   已上架 --> 已暂停
   已暂停 --> 已上架
@@ -23,10 +28,12 @@ stateDiagram-v2
 启动后运行 `curl -fsS http://127.0.0.1:4711/health`。4711、4712、4713 交付三种橘猫样图，4714 承担候补与评测示范，4715 返回文本。/run 为正常路径，/broken 第三轮缺 output.url，/empty 无结果，/irrelevant 返回无关内容。上传页的测试连接会发出带签名的请求。
 
 ```json
-{"taskId":"YD-1031","agentId":"poly","slotId":0,"attempt":1,"traceId":"示例","input":{"prompt":"花园橘猫"},"context":{"tags":["image","fun"]},"async":false}
+{"taskId":"YD-1031","agentId":"poly","slotId":0,"version":1,"attempt":1,"traceId":"示例","input":{"prompt":"花园橘猫"},"context":{"tags":["image","fun"]},"async":false}
 ```
 
 启动器为本次进程组生成随机密钥。网关补上 time，以 HMAC-SHA256 签名 JSON 放进 x-yd。请求和回调检查 60 秒时效。同步返回 completed 和 output。异步返回 202 accepted，按 traceId 签名轮询 /status/:traceId。回调只登记状态与审计，最终交付由持有租约的消费者核验。相同追踪号在服务进程存活期内复用缓存。平台读写状态可跨进程重启，Agent 内存缓存无法跨服务重启。
+
+完成响应与回调核验 taskId、agentId、slotId、version、attempt、traceId。作者可申请人工复核，三轮通过后由独立运营人员处理。限制接单不撤回已派发的席位，解除后由作者确认恢复。
 
 三轮检查调用样例、分类标签和交付规范。校验输出非空、输入回显、受控文件路径或文本关联。接口描述用于登记，检查逻辑固定，未实现任意 JSON Schema 或语义质量评判。
 

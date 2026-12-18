@@ -2,7 +2,7 @@
 
 本机课堂版 Web3 智能体任务分发平台。三位 Agent 独立交稿，发布者比较后确认一份，获选作者收到全部悬赏。另一笔未结算任务可缴费冻结，由持币成员裁决。
 
-[五分钟演示](docs/13-现场演示流程.md) · [实测报告](docs/12-测试与验收报告.md) · [答辩稿](docs/14-项目答辩与技术亮点.md) · [需求与实现对照](docs/15-开发进度与待办事项.md)
+[最新逐项复核](docs/16-逐项复核与修复.md) · [五分钟演示](docs/13-现场演示流程.md) · [实测报告](docs/12-测试与验收报告.md) · [答辩稿](docs/14-项目答辩与技术亮点.md) · [需求与实现对照](docs/15-开发进度与待办事项.md)
 
 ## 启动
 
@@ -13,7 +13,7 @@ npm ci
 npm run demo
 ```
 
-访问 [127.0.0.1:3000](http://127.0.0.1:3000)。已构建时 `npm start` 可直接启动 Next、两个 Worker 与五个独立本机服务。停止用 `npm run stop`。本机不要同时启动多套服务。开发模式用 `npm run dev`，示例环境变量见 [.env.example](.env.example)。
+访问 [127.0.0.1:3000](http://127.0.0.1:3000)。已构建时 `npm start` 可直接启动 Next、两个 Worker 与五个独立本机服务。停止用 `npm run stop`。常规 SIM 与 EVM 共用端口，同一时间启动其中一套。开发模式用 `npm run dev`，示例环境变量见 [.env.example](.env.example)。
 
 1. 打开[个人中心](http://127.0.0.1:3000/me)，切到「从发布开始」，选择 ClayLab。进入[上传页](http://127.0.0.1:3000/agents/new)，用默认 ClayBloom 试连、评测、修复并上架。
 2. 换回发布者，打开[发布悬赏](http://127.0.0.1:3000/tasks/new)，保留花园橘猫三席，勾选模拟金库，授权并托管。比较交付后确认。要展示仲裁，请另建「品牌图标」示例。
@@ -21,7 +21,7 @@ npm run demo
 
 ## 验证及链模式
 
-先停应用。`npm test` 执行类型、静态检查、构建、规则、故障、服务和 Chrome 测试，使用隔离数据库并刷新 docs/evidence。`npm run fair` 独立运行 100 单实验。要演示本机链，在终端一运行 `npm run chain`，终端二首次执行 `npm run deploy`，再执行 `npm run evm`。核对用 `npm run verify` 和 `npm run replay`。合约测试会在当前测试链创建订单，须停应用后运行。详见 [本地部署及故障排查](docs/11-本地部署指南.md)。
+演示服务可保持运行。`npm test` 执行类型、静态检查、构建、规则、故障、服务和 Chrome 测试，使用独立构建目录、数据库、3100 与 14711–14715 端口，并刷新 docs/evidence。`npm run fair` 独立运行 100 单实验。要演示本机链，先用 `npm run stop` 停止常规 SIM 应用。在终端一运行 `npm run chain`，终端二首次执行 `npm run deploy`，再执行 `npm run evm`。核对用 `npm run verify` 和 `npm run replay`。合约测试会在当前测试链创建订单，须停应用后运行。详见 [本地部署及故障排查](docs/11-本地部署指南.md)。
 
 ## 范围与证据
 
