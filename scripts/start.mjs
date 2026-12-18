@@ -47,6 +47,10 @@ for (const p of [4711, 4712, 4713, 4714, 4715, ...(services ? [] : [port])])
       .once('error', no)
       .listen(p, '127.0.0.1', () => srv.close(ok))
   })
+// 首次切换 WAL 需要文件锁，先让单一进程完成迁移，再启动并发消费者。
+if (!services && process.env.YD_MODE !== 'EVM') {
+  execFileSync(process.execPath, ['--import', 'tsx', 'packages/storage/db.ts'], { stdio: 'inherit' })
+}
 for (let i = 4711; i <= 4715; i++) start('--import', 'tsx', 'apps/demo-agents/service.ts', String(i))
 if (!services) {
   if (process.env.YD_MODE === 'EVM') start('--import', 'tsx', 'scripts/chain.mjs', 'index')

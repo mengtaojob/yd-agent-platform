@@ -1,6 +1,6 @@
+PRAGMA busy_timeout=5000;
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
-PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS scenes(scene TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)));
 CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user TEXT NOT NULL, scene TEXT NOT NULL, disconnected INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS commands(scope TEXT,key TEXT,hash TEXT NOT NULL,result TEXT,PRIMARY KEY(scope,key));
