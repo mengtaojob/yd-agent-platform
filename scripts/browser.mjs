@@ -35,8 +35,15 @@ try {
     '确认托管并发布',
     '确认',
     '查看派单进度',
-  ])
-    await click(t)
+  ]) {
+    if (t === '取消') {
+      await p.locator('dialog').waitFor()
+      await p.keyboard.press('Escape')
+      await p.locator('dialog').waitFor({ state: 'detached' })
+      assert.equal((await p.locator(':focus').innerText()).trim(), '授权 MockUSDC')
+      console.log('PASS Esc 取消确认并返回原按钮')
+    } else await click(t)
+  }
   await p.locator('tbody tr').first().waitFor()
   await snap('matching')
   await click('进入 3D 调度中心')

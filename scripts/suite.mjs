@@ -30,19 +30,26 @@ async function stop() {
   app.kill('SIGTERM')
   await done
 }
+// 长时间同步运行子测试后旧连接可能已由服务器关闭。各检查点独立取样并消费响应。
+async function read() {
+  const r = await fetch('http://127.0.0.1:3100/api/state', {
+    headers: { connection: 'close' },
+    signal: AbortSignal.timeout(3000),
+  })
+  assert(r.ok)
+  return (await r.json()).state
+}
 async function ready() {
   for (let i = 0; i < 50; i++) {
     assert.equal(app.exitCode, null, '测试服务启动失败，请确认演示服务已停止')
     await sleep(200)
-    if (
-      await fetch('http://127.0.0.1:3100/api/state')
-        .then((r) => r.ok)
-        .catch(() => false)
-    )
-      break
+    if (await read().catch(() => null)) {
+      await sleep(1000)
+      assert.equal(app.exitCode, null)
+      return
+    }
   }
-  await sleep(1000)
-  assert.equal(app.exitCode, null)
+  throw Error('测试服务启动超时')
 }
 try {
   await ready()
@@ -53,7 +60,6 @@ try {
   run('scripts/browser.mjs')
   run('scripts/dispute.mjs')
   run('scripts/routes.mjs')
-  const read = async () => (await (await fetch('http://127.0.0.1:3100/api/state')).json()).state
   const before = await read()
   assert(before.ledger.length && before.tasks.some((t) => t.receipt && !t.hist))
   await stop()

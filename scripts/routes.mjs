@@ -30,7 +30,11 @@ const api = async (op, data) => {
 }
 try {
   await visit('/')
-  await click('上传智能体')
+  const upload = p.getByText('上传智能体', { exact: true }).first()
+  await upload.focus()
+  await p.keyboard.press('Enter')
+  await p.getByLabel('智能体名称').waitFor()
+  console.log('PASS 键盘进入上传表单')
   await p.getByLabel('智能体名称').fill('ClayBloom' + Date.now())
   await click('测试连接')
   await p.waitForSelector('pre')
