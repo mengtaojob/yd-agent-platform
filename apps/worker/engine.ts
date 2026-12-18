@@ -18,6 +18,15 @@ export function claim(worker: string) {
     if (!row) return
     const s = read(row.scene),
       j = s.jobs.find((x) => x.key === row.key)!
+    const task = s.tasks.find((t) => t.id === j.id)
+    if (
+      task &&
+      (expire(s, task) || (['执行', '延迟重试'].includes(j.type) && task.status !== '执行中'))
+    ) {
+      j.status = '已失效'
+      save(s)
+      return
+    }
     const run = s.runs.find((x) => x.id === j.id)
     if (run?.paused) {
       j.due = now + 500
@@ -59,6 +68,38 @@ function queuePay(s: State, t: Task, refund: boolean) {
   event(s, t, refund ? '全额原路退款中' : '正在清算', '结算中')
   enqueue(s, '结算', { id: t.id, refund })
 }
+// 定时检查、租约接管和交稿共享同一截止判定，不能依赖心跳先执行。
+function expire(s: State, t: Task) {
+  if (
+    t.hist ||
+    s.now < t.deadline ||
+    !['已托管', '执行中', '等待交稿', '等待候选', '匹配中'].includes(t.status)
+  )
+    return false
+  for (const j of s.jobs) {
+    if (
+      j.id === t.id &&
+      ['匹配', '执行', '延迟重试'].includes(j.type) &&
+      ['执行中', '等待', '待重试'].includes(j.status)
+    ) {
+      j.status = '已失效'
+      j.error = '已到截止时间'
+      j.lease = 0
+    }
+  }
+  for (const x of t.slots) {
+    if (x.url || x.text || x.status === '失败') continue
+    const a = s.agents.find((a) => a.id === x.id)!
+    if (a.busy === a.cap) a.last = s.now
+    a.busy--
+    x.status = '失败'
+    x.ms = Date.now() - x.started
+  }
+  event(s, t, '已截止，终止未完成的席位与重试')
+  if (t.slots.some((x) => x.url || x.text)) assess(s, t)
+  else queuePay(s, t, true)
+  return true
+}
 function assess(s: State, t: Task) {
   const valid = t.slots.filter((x) => x.url || x.text).length
   if (valid === t.seats || (valid && t.deadline <= s.now)) {
@@ -74,6 +115,7 @@ export function finish(s: State, j: Row, out: Row, error = '') {
   const a = s.agents.find((x) => x.id === (j.agent || j.id)),
     t = s.tasks.find((x) => x.id === j.id),
     slot = t?.slots[j.i]
+  if (t && expire(s, t)) return
   const ms = Date.now() - j.start
   j.status = error ? '死信' : '成功'
   j.ms = ms
@@ -175,7 +217,7 @@ export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
       return complete(scene, j, (s, j) => {
         j.status = '成功'
         const task = s.tasks.find((x) => x.id === j.id)
-        if (j.type === '匹配' && task && task.status === '匹配中') dispatch(s, task)
+        if (j.type === '匹配' && task && task.status === '匹配中' && !expire(s, task)) dispatch(s, task)
         if (j.type === '结算' && task?.status === '结算中')
           economy(s, task.owner, '_pay', { ...j, internal: true })
         if (j.type === '补偿') {
@@ -273,20 +315,10 @@ export function tick(worker: string) {
         dirty = true
       }
       for (const t of s.tasks.filter((t) => !t.hist)) {
-        if (
-          s.now >= t.deadline &&
-          ['已托管', '执行中', '等待交稿', '等待候选', '匹配中'].includes(t.status)
-        ) {
-          for (const slot of t.slots.filter((x) => !x.url && !x.text && x.status !== '失败')) {
-            s.agents.find((a) => a.id === slot.id)!.busy--
-            slot.status = '失败'
-          }
-          if (t.slots.some((x) => x.url || x.text)) assess(s, t)
-          else queuePay(s, t, true)
-          dirty = true
-        }
+        if (expire(s, t)) dirty = true
         if (t.status === '待验收' && s.now > t.reviewUntil) {
           event(s, t, '验收逾期，不自动放款', '人工处理')
+          note(s, t.owner, '任务', t.id + ' 验收逾期，本金保留托管', '/tasks/' + t.id + '/recovery')
           dirty = true
         }
       }
