@@ -1,3 +1,4 @@
+import { servicePort } from './ports.mjs'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { check } from '../domain/core'
 import type { Row } from '../domain/model'
@@ -20,7 +21,7 @@ export async function call(port: number, path: string, b: Row, timeout = 5000) {
       ['run', 'broken', 'irrelevant', 'empty'].includes(path),
     '拒绝未知服务',
   )
-  const url = 'http://127.0.0.1:' + port,
+  const url = 'http://127.0.0.1:' + servicePort(port),
     body = { ...b, time: Date.now() }
   const signal = AbortSignal.timeout(timeout)
   let res = await fetch(url + '/' + path, {

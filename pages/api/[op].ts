@@ -1,3 +1,4 @@
+import { servicePort } from '../../packages/agent-sdk/ports.mjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { randomUUID, createHash } from 'node:crypto'
 import { db, one, sql, read, tx, blocked, chain, reset, save } from '../../packages/storage/db'
@@ -110,7 +111,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       state.services = await Promise.all(
         [4711, 4712, 4713, 4714, 4715].map(async (port) => {
           try {
-            const r = await fetch('http://127.0.0.1:' + port + '/health', {
+            const r = await fetch('http://127.0.0.1:' + servicePort(port) + '/health', {
               redirect: 'error',
               signal: AbortSignal.timeout(450),
             })

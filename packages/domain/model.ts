@@ -317,3 +317,7 @@ export function seed(full = true): State {
     serial: 1030,
   }
 }
+
+export function check(ok: unknown, msg = '状态已变化或无操作权限'): asserts ok {
+  if (!ok) throw Error(msg)
+}

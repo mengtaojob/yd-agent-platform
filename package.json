@@ -21,7 +21,7 @@
     "verify": "YD_MODE=EVM node --import tsx scripts/chain.mjs verify",
     "events": "YD_MODE=EVM node --import tsx scripts/chain.mjs events",
     "compile": "YD_MODE=EVM node --import tsx scripts/chain.mjs compile",
-    "test": "npm run check && npm run lint && npm run build && node scripts/suite.mjs",
+    "test": "npm run check && npm run lint && YD_TEST_BUILD=yes npm run build && YD_TEST_BUILD=yes node scripts/suite.mjs",
     "replay": "YD_MODE=EVM node --import tsx scripts/replay.mjs",
     "test:replay": "YD_MODE=EVM node --import tsx scripts/replay-test.mjs"
   },

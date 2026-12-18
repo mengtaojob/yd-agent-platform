@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { seed, base, type State, type Task, type Row } from './model'
-export function check(ok: unknown, msg = '状态已变化或无操作权限'): asserts ok {
-  if (!ok) throw Error(msg)
-}
+import { check } from './model'
+export { check }
 export function str(v: any, n = 280): string {
   check(typeof v === 'string' && v.trim() && v.length <= n, '请检查必填内容或长度')
   return v.trim()

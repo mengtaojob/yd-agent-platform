@@ -1,5 +1,5 @@
 import type { Row } from './model'
-import { check } from './core'
+import { check } from './model'
 
 export const defaults = {
   wait: 40,

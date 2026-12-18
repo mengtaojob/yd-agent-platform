@@ -1,3 +1,4 @@
+import { servicePort } from '../../packages/agent-sdk/ports.mjs'
 import { AgentEvent, DefaultRequestHandler, InMemoryTaskStore } from '@a2a-js/sdk/server'
 import { agentCardHandler, jsonRpcHandler, UserBuilder } from '@a2a-js/sdk/server/express'
 import { AGENT_CARD_PATH, Role, TaskState, AgentCard, Task, SendMessageRequest } from '@a2a-js/sdk'
@@ -10,7 +11,11 @@ export function serve(app: Express) {
     version: '1.0.0',
     description: '将剧本拆成镜头',
     supportedInterfaces: [
-      { url: 'http://127.0.0.1:4712/a2a', protocolBinding: 'JSONRPC', protocolVersion: '1.0' },
+      {
+        url: 'http://127.0.0.1:' + servicePort(4712) + '/a2a',
+        protocolBinding: 'JSONRPC',
+        protocolVersion: '1.0',
+      },
     ],
     capabilities: {},
     defaultInputModes: ['text/plain'],
@@ -48,7 +53,7 @@ export function serve(app: Express) {
   app.use('/a2a', jsonRpcHandler({ requestHandler, userBuilder: UserBuilder.noAuthentication }))
 }
 export async function direct(script: string) {
-  const client = await new ClientFactory().createFromUrl('http://127.0.0.1:4712')
+  const client = await new ClientFactory().createFromUrl('http://127.0.0.1:' + servicePort(4712))
   const messageId = randomUUID(),
     result = await client.sendMessage(
       SendMessageRequest.fromJSON({

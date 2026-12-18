@@ -1,3 +1,4 @@
+import { servicePort } from '../../packages/agent-sdk/ports.mjs'
 import express from 'express'
 import { verify, signed, sleep } from '../../packages/agent-sdk/gateway'
 import { direct, serve } from './a2a'
@@ -33,7 +34,7 @@ async function run(b: Row, path: string): Promise<Row> {
     if (b.node === '画面') text = '画面 poly,dali,imi · ' + prompt
     if (b.node === '配音') {
       if (b.fail) throw Error('配音服务暂时离线')
-      const token = createHash('sha256').update(prompt).digest('hex')
+      const token = createHash('sha256').update(b.traceId).update(prompt).digest('hex')
       execFileSync(
         '/usr/bin/say',
         ['-o', '.local/' + token + '.aiff', '--', '欢迎来到 Y D Nexus。' + prompt.slice(-34)],
@@ -126,4 +127,4 @@ app.post('/:path', async (req, res) => {
       redirect: 'error',
     }).catch(() => {})
 })
-app.listen(port, '127.0.0.1', () => console.log('Agent', port, process.pid))
+app.listen(servicePort(port), '127.0.0.1', () => console.log('Agent', port, process.pid))
