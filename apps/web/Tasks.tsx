@@ -1,3 +1,4 @@
+import { baseline } from '../../packages/domain/policy'
 import { useState } from 'react'
 import {
   taskForm,
@@ -305,6 +306,7 @@ export function Tasks() {
   const own = t.owner === s.me && !t.hist,
     editable = own && ['草稿', '待托管'].includes(t.status),
     can = own && t.status === '待验收',
+    policy = t.policy ?? baseline,
     path = tasksPath(t),
     amount = money(t.amount) + ' USDC',
     by = (id: string) => s.agents.find((a) => a.id === id)!,
@@ -516,7 +518,7 @@ export function Tasks() {
               {summary}
               <p>
                 {t.rank.length} 个候选 · {t.rank.filter((x) => !x.reason).length} 合格 · 规则 v
-                {t.rule || 1}
+                {t.rule || 1} · {t.hist ? '历史评分回放' : '评分 v' + policy.version}
               </p>
             </div>
             <div className="stack tight">
@@ -533,7 +535,27 @@ export function Tasks() {
                 onClick={() =>
                   show(
                     '评分明细',
-                    '等待 40 × 可接单分钟 / 60（封顶 40） + 余量 30 × 空位比例 + 历史 20 × (成功 + 4) / (结束 + 5) + 新手 10。连续 20 轮未获派者优先一席。',
+                    t.hist
+                      ? '旧版固定快照，仅用于历史回放。'
+                      : '等待 ' +
+                          policy.wait +
+                          ' × 可接单分钟 / ' +
+                          policy.minutes +
+                          '（封顶 ' +
+                          policy.wait +
+                          '） + 余量 ' +
+                          policy.load +
+                          ' × 空位比例 + 历史 ' +
+                          policy.history +
+                          ' × (成功 + 4) / (结束 + 5) + 新手 ' +
+                          policy.bonus +
+                          '。首次上架未满 ' +
+                          policy.newDays +
+                          ' 天且成功少于 ' +
+                          policy.newOrders +
+                          ' 单获得新手分。连续 ' +
+                          policy.rounds +
+                          ' 轮未获派者优先一席。',
                   )
                 }
               >
@@ -565,9 +587,11 @@ export function Tasks() {
               <table>
                 <thead>
                   <tr>
-                    {'智能体 标签 余量 等待 容量 历史 新手 总分 派单结论'.split(' ').map((k) => (
-                      <th key={k}>{k}</th>
-                    ))}
+                    {'智能体 标签 余量 等待 容量 历史 新手 总分 派单结论 成功/总尝试 24h获派 信誉 平均耗时'
+                      .split(' ')
+                      .map((k) => (
+                        <th key={k}>{k}</th>
+                      ))}
                   </tr>
                 </thead>
                 <tbody>
@@ -575,7 +599,10 @@ export function Tasks() {
                     .filter((x) => filter === '全部' || x.result === filter)
                     .map((x) => (
                       <tr key={x.id}>
-                        <td>{by(x.id).name}</td>
+                        <td>
+                          {x.name || by(x.id).name}
+                          {x.v ? ' v' + x.v : ''}
+                        </td>
                         <td>{x.tags}</td>
                         <td>{x.free}</td>
                         {['wait', 'load', 'history', 'bonus', 'score'].map((k) => (
@@ -586,6 +613,10 @@ export function Tasks() {
                         <td>
                           <Badge text={x.result} /> {x.reason || x.note}
                         </td>
+                        <td>{x.total != null ? x.ok + '/' + x.total : '—'}</td>
+                        <td>{x.recent ?? '—'}</td>
+                        <td>{x.reputation ?? '—'}</td>
+                        <td>{x.latency != null ? x.latency + ' ms' : '—'}</td>
                       </tr>
                     ))}
                 </tbody>

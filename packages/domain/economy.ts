@@ -1,3 +1,4 @@
+import { baseline } from './policy'
 import { randomUUID, createHash } from 'node:crypto'
 import { get, event, enqueue, check, note, str } from './core'
 import { U, bj, type State, type Row, type Task } from './model'
@@ -235,6 +236,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     case 'lock': {
       check(t.status === '待托管' && !t.lockId && t.deadline > s.now, '不能重复托管或托管过期任务')
       t.rule = s.rule
+      t.policy = { ...(s.policy ?? baseline) }
       t.public = true
       t.lockId = transfer(s, id, me, id, t.amount, '托管')
       event(s, t, '单笔锁定 ' + t.amount / U + ' MockUSDC', '已托管')

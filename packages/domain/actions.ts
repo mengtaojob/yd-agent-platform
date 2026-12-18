@@ -1,3 +1,4 @@
+import { baseline, configure } from './policy'
 import { randomUUID } from 'node:crypto'
 import { audit, check, enqueue, event, get, note, str } from './core'
 import { U, cats, tags, type State, type Task, type Row, type Agent } from './model'
@@ -165,6 +166,9 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         v: (a?.v || 0) + 1,
         archive: [...(a?.archive || []), ...(a?.rounds || [])],
         rounds: [],
+        received: a?.received,
+        elapsed: a?.elapsed,
+        timed: a?.timed,
         last: s.now,
         born: a?.born || s.now,
         seq: a?.seq || 0,
@@ -317,6 +321,15 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       event(s, t, op === 'match' ? '提交匹配' : '无交付取消', op === 'match' ? '匹配中' : '结算中')
       enqueue(s, op === 'match' ? '匹配' : '结算', { id, token, refund: op === 'cancel' })
       break
+    case 'policy': {
+      check(me === 'ops', '无运营权限')
+      s.policy = configure(s.policy ?? baseline, d)
+      audit(
+        s,
+        '派单评分规则 v' + s.policy.version + ' · ' + str(d.reason) + ' · ' + JSON.stringify(s.policy),
+      )
+      break
+    }
     case 'compensate': {
       check(me === 'ops', '无运营权限')
       const j = s.jobs.find((j) => j.key === d.key)

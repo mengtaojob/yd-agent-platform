@@ -145,6 +145,7 @@ export function finish(s: State, j: Row, out: Row, error = '') {
   } else if (j.type === '调用' && a) {
     const h = s.hires.find((x) => x.id === a.id && x.user === j.user)!
     h.pending = false
+    if (a.busy === a.cap) a.last = s.now
     a.busy--
     h.result = error || out.output.text || '预置样例已交付'
     h.url = out.output?.url
@@ -175,6 +176,12 @@ export function finish(s: State, j: Row, out: Row, error = '') {
       return
     }
     check(a)
+    // 业务尝试独立计时，基础设施重投不重复计入。
+    if (!error.startsWith('投递耗尽')) {
+      a.total++
+      a.timed = (a.timed ?? 0) + 1
+      a.elapsed = (a.elapsed ?? 0) + ms
+    }
     if (error && slot.try <= t.rule && !error.startsWith('永久') && j.delivery < 4) {
       slot.status = '超时待重试'
       slot.progress = 55
@@ -186,7 +193,6 @@ export function finish(s: State, j: Row, out: Row, error = '') {
     }
     if (a.busy === a.cap) a.last = s.now
     a.busy--
-    a.total++
     slot.ms = Date.now() - slot.started
     if (error) {
       slot.status = '失败'

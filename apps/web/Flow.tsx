@@ -1,3 +1,4 @@
+import { baseline, labels, type Policy } from '../../packages/domain/policy'
 import { useState } from 'react'
 import { graph, type Row } from '../../packages/domain/model'
 import { WorkLinks } from './Extras'
@@ -47,6 +48,47 @@ function Review({ a }: { a: Row }) {
         })}
       </div>
     </section>
+  )
+}
+function Settings({ policy }: { policy: Policy }) {
+  const { act, show, busy } = useUI()
+  const [data, set] = useState(policy)
+  const [reason, explain] = useState('')
+  return (
+    <details className="card">
+      <summary>公平派单参数 · v{policy.version}</summary>
+      <p>四项分值合计 100。仅影响之后托管的任务，已有任务和候补使用原有快照。</p>
+      <div className="fields">
+        {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
+          <label key={k}>
+            {labels[k]}
+            <input
+              type="number"
+              min={0}
+              value={data[k]}
+              onChange={(e) => set({ ...data, [k]: Number(e.target.value) })}
+            />
+          </label>
+        ))}
+      </div>
+      <input
+        placeholder="调参原因"
+        value={reason}
+        maxLength={280}
+        onChange={(e) => explain(e.target.value)}
+      />
+      <button
+        type="button"
+        disabled={busy || !reason.trim()}
+        onClick={() =>
+          show('更新评分规则', '新托管任务将使用 v' + (policy.version + 1) + ' · ' + reason, () =>
+            act('policy', { ...data, reason }),
+          )
+        }
+      >
+        发布新评分规则
+      </button>
+    </details>
   )
 }
 function Health() {
@@ -104,6 +146,7 @@ export function Flow() {
         <h1>运营监控与死信补偿</h1>
         <WorkLinks />
         <Health />
+        <Settings key={s.policy?.version ?? 1} policy={s.policy ?? baseline} />
         {s.pendingReviews?.map((a: Row) => (
           <Review a={a} key={a.id + '-' + a.v} />
         ))}

@@ -67,3 +67,31 @@ e.born = s.now
 e.ok = e.total = 0
 assert.equal(rank(s, t)[0].bonus, 10)
 console.log('PASS 新手加分、防饥饿、资格过滤')
+const { command } = await import('../packages/domain/actions')
+const { baseline } = await import('../packages/domain/policy')
+const { taskForm, U } = await import('../packages/domain/model')
+const state = initial('从发布开始')
+const lock = () => {
+  const { id } = command(state, 'mint', 'save', {
+    ...taskForm(state.now),
+    tags: ['image', 'fun'],
+    deadline: state.now + 3600000,
+    amount: U,
+  })
+  command(state, 'mint', 'authorize', { id })
+  command(state, 'mint', 'lock', { id })
+  return state.tasks[0]
+}
+const old = lock()
+const update = { ...baseline, wait: 0, load: 70, reason: '验证快照' }
+assert.throws(() => command(state, 'mint', 'policy', update))
+assert.throws(() => command(state, 'ops', 'policy', { ...update, wait: 1 }))
+command(state, 'ops', 'policy', update)
+assert.throws(() => command(state, 'ops', 'policy', update))
+const fresh = lock()
+assert.equal(rank(state, old)[0].wait, 40)
+assert.equal(rank(state, fresh)[0].wait, 0)
+assert.equal(fresh.policy.version, 2)
+dispatch(state, old)
+assert.equal(rank(state, fresh).find((r) => r.id === old.slots[0].id)?.recent, 1)
+console.log('PASS T04 T18 评分参数版本、旧任务及候补快照、近窗统计和运营权限')

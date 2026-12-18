@@ -21,7 +21,16 @@ export function audit(s: State, text: string) {
 }
 export function event(s: State, t: Task, text: string, status?: string) {
   if (status) t.status = status
-  t.events.push({ text, at: s.now, status: t.status, seq: t.events.length + 1, trace: randomUUID() })
+  t.events.push({
+    text,
+    at: s.now,
+    rev: s.rev + 1,
+    rule: t.rule,
+    policy: t.policy?.version,
+    status: t.status,
+    seq: t.events.length + 1,
+    trace: randomUUID(),
+  })
 }
 export function enqueue(s: State, type: string, data: Row, delay = 0) {
   const key = [type, data.id, data.i, data.agent, data.try, data.v, data.token]
