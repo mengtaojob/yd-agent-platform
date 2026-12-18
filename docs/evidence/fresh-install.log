@@ -1,0 +1,78 @@
+added 154 packages in 5s
+▲ Next.js 16.5.3 (webpack)
+✓ Compiled successfully in 1117ms
+[ 'DemoToken', 'MockYieldVault', 'Nexus' ]
+
+> deploy
+> YD_MODE=EVM node --import tsx scripts/chain.mjs deploy
+
+已部署 0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0 YD [
+  [ 'mint', 120 ], [ 'clay', 80 ],
+  [ 'neo', 80 ],   [ 'momo', 80 ],
+  [ 'lens', 80 ],  [ 'vector', 80 ],
+  [ 'vip', 80 ],   [ 'paper', 80 ],
+  [ 'low', 3 ],    [ 'ops', 80 ],
+  [ 'j1', 80 ],    [ 'j2', 80 ],
+  [ 'j3', 80 ],    [ 'j4', 80 ],
+  [ 'j5', 80 ]
+] { '奖励': 100000, DAO: 500, '储备': 898337 }
+PASS 账户、金库、托管、奖励与 DAO 对平 0 笔流水
+
+> test:contract
+> YD_MODE=EVM node --import tsx scripts/contract-test.mjs
+
+confirmed approve YD-1031 0x046a2ba9e9d587d58ad0dce4de556b043af2c839bc79aedf3fa6d03cdfda7b81
+confirmed lock YD-1031 0xedc19163339b6a54784f6b0b3a3c29803aa1796229055ae26ec174a84261904b
+confirmed inject YD-1031 0x031dd528c932c72157625930869076af72c663fe559b1c68ff14678d1a427e36
+确认后中断，恢复放款
+confirmed settle YD-1031 0x085f12d9a6ec05250e2e8993c9480f1836b909ea462e03bb7cf793926da73a25
+confirmed reward 任务 YD-1031 0xd6ad6ec6bb98a8d0e54e079eb6073125fa8d19d18553657735591501bb9f1523
+PASS 账户、金库、托管、奖励与 DAO 对平 4 笔流水
+confirmed approve YD-1032 0xacc363ce9ffc2f28a6ad947662fe357bca12018e1962dd7ec5564a00f051ac6f
+confirmed lock YD-1032 0x6661e5a88aa36b74f2669d23a9e34d70164f13897b4c78e21a799b1a248152e8
+confirmed open YD-1032 0x4700d595df87d5bc70f41385abc7cd9b615ea58485e62b8722fef4f38d1f7008
+confirmed vote YD-1032 0xbc9736bc25cfec72654ff5a0197709dddf67d6edfc362d11316e932cf085a30f
+confirmed vote YD-1032 0x701751d0db96e39efbbdf1861145b76b6aae858cde0bc24293d027939794ada6
+confirmed vote YD-1032 0x932e04a073600d0b7b393e2afb4f6364abc656d3691e2d6ebdef31a62eb25f4f
+confirmed settle YD-1032 0x5611b266a067883c731d4643ed50b84cbf3b86cc139e70ed52ed3b9ff7f76689
+confirmed reward 仲裁 DIS-1032 j1 0x220d922e6fae6f80e469a50c959a249f2771d38fb0d03c88218353284c0a617a
+PASS 账户、金库、托管、奖励与 DAO 对平 8 笔流水
+PASS 锁定、金库、收益、赎回、单次放款、退款、当事人回避、快照转币、重复投票、仲裁奖励、越权拦截
+
+> test:replay
+> YD_MODE=EVM node --import tsx scripts/replay-test.mjs
+
+PASS 链事件重建 8 笔，终态本金 2 笔，补齐 8 笔
+PASS 链事件重建 8 笔，终态本金 2 笔，补齐 0 笔
+PASS Esc 取消确认并返回原按钮
+evm YD-1033 dali 0xcf32f489e45f47c335c9d63d4109fd5eaef350eed3c8dd698decf47ec00d7e14
+PASS 选择、托管、刷新、对比、验收、回执及奖励 []
+PASS 30 USDC 品牌图标、独立开案、5 YD 入池、三人裁决、唯一退款 EVM YD-1034 DIS-1034 0x591ccf89cb86e68976eeefdb31a20a37db00ad9f240c1e22f3191f78a2e787f5
+
+> verify
+> YD_MODE=EVM node --import tsx scripts/chain.mjs verify
+
+PASS 账户、金库、托管、奖励与 DAO 对平 14 笔流水
+
+> replay
+> YD_MODE=EVM node --import tsx scripts/replay.mjs
+
+PASS 链事件重建 14 笔，终态本金 4 笔，补齐 0 笔
+PASS EVM 独立上架奖励 20 YD 0xe16ecdfb6ac5353c56fd866f6e57e3ecf74e279314b9fa76bb529da4f631180a
+PASS EVM 断开拒付、连接恢复、按次雇佣 5 USDC、同键再提交一次扣款 0xe37f0db806673a39ba6d16af179489f3520bcabdaa3f19370954f25a15b3a7c3
+
+> verify
+> YD_MODE=EVM node --import tsx scripts/chain.mjs verify
+
+PASS 账户、金库、托管、奖励与 DAO 对平 16 笔流水
+
+> replay
+> YD_MODE=EVM node --import tsx scripts/replay.mjs
+
+PASS 链事件重建 16 笔，终态本金 4 笔，补齐 0 笔
+
+> test:replay
+> YD_MODE=EVM node --import tsx scripts/replay-test.mjs
+
+PASS 链事件重建 16 笔，终态本金 4 笔，补齐 16 笔
+PASS 链事件重建 16 笔，终态本金 4 笔，补齐 0 笔
