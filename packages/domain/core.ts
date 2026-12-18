@@ -200,6 +200,7 @@ export function snapshot(s: State, me: string, disconnected = false): State {
       return {
         ...t,
         rank: filterRank(t.rank),
+        previousRanks: t.previousRanks?.map((r: Row) => ({ ...r, rows: filterRank(r.rows) })),
         replacements: t.replacements?.map(filterRank),
         file: t.owner === me ? t.file : undefined,
         slots: t.slots.map((x) => {

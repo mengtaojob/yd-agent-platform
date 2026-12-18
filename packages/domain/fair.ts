@@ -30,7 +30,8 @@ export function rank(s: State, t: Task) {
                   ? '无余量'
                   : t.used?.includes(a.id)
                     ? '已参与'
-                    : t.fault === '无候选' || (t.fault === '部分交付' && t.used?.length >= t.seats)
+                    : (t.fault === '无候选' && !t.restored) ||
+                        (t.fault === '部分交付' && t.used?.length >= t.seats)
                       ? '演练服务离线'
                       : ''
       return {

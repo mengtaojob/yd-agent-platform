@@ -319,6 +319,19 @@ export function command(s: State, me: string, op: string, d: Row): Row {
     case 'match':
     case 'cancel':
       check(owned && t && ['已托管', '等待候选'].includes(t.status))
+      if (op === 'match') {
+        check(s.now < t.deadline, '已截止，等待退款')
+        if (d.restore) {
+          check(t.status === '等待候选' && t.fault === '无候选' && !t.restored)
+          t.restored = true
+          event(s, t, '解除离线演练，沿用原需求、规则版本和资金')
+          audit(s, me + ' 恢复本机候选服务 ' + t.id)
+        }
+        if (t.rank.length) {
+          t.previousRanks ??= []
+          t.previousRanks.push({ trace: token, rows: t.rank })
+        }
+      }
       event(s, t, op === 'match' ? '提交匹配' : '无交付取消', op === 'match' ? '匹配中' : '结算中')
       enqueue(s, op === 'match' ? '匹配' : '结算', { id, token, refund: op === 'cancel' })
       break

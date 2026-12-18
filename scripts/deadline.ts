@@ -43,3 +43,27 @@ for (const valid of [0, 1]) {
   assert(!after.jobs.some((j) => ['等待', '待重试', '执行中'].includes(j.status)))
 }
 console.log('PASS T05 T07 截止与完成同刻，拒收晚稿、关闭待投递与在途席位，释放容量并按有效份数处理')
+{
+  const s = initial('故障演练')
+  const { id } = command(s, 'mint', 'save', {
+    ...taskForm(s.now),
+    auto: false,
+    seats: 1,
+    fault: '无候选',
+    tags: ['image', 'fun'],
+    amount: 50 * U,
+    deadline: s.now + 500,
+  })
+  command(s, 'mint', 'authorize', { id })
+  command(s, 'mint', 'lock', { id })
+  const t = s.tasks[0]
+  assert.equal(dispatch(s, t), 0)
+  assert.equal(t.status, '等待候选')
+  assert.throws(() => command(s, 'low', 'match', { id, restore: true }))
+  command(s, 'mint', 'match', { id, restore: true })
+  assert.throws(() => command(s, 'mint', 'match', { id, restore: true }))
+  assert.equal(dispatch(s, t), 1)
+  assert(t.previousRanks[0].rows.some((x: { reason: string }) => x.reason === '演练服务离线'))
+  assert.equal(s.ledger.filter((r) => r.id === id && r.kind === '托管').length, 1)
+  console.log('PASS T07 恢复演练服务后按原需求重配，保留前次快照且未重复锁款')
+}

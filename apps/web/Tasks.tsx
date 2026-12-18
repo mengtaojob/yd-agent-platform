@@ -315,6 +315,21 @@ export function Tasks() {
     agent = by(chosen),
     winner = valid.find((x) => x.id === chosen),
     progress = valid.length + '/' + t.seats
+  const rematch = own && t.status === '等待候选' && s.now < t.deadline && (
+    <button
+      type="button"
+      onClick={() => {
+        const restore = t.fault === '无候选' && !t.restored
+        show(
+          restore ? '恢复演练服务并重新匹配' : '重新匹配',
+          t.title + ' · ' + t.tags.join(' / ') + ' · ' + amount + ' · 需求与金额不变，不重复托管',
+          () => act('match', { id, restore }),
+        )
+      }}
+    >
+      {t.fault === '无候选' && !t.restored ? '恢复演练服务并重新匹配' : '重新匹配'}
+    </button>
+  )
   const summary = (
     <div className="stack tight">
       <h3>{t.title}</h3>
@@ -526,6 +541,7 @@ export function Tasks() {
               </p>
             </div>
             <div className="stack tight">
+              {rematch}
               {own && t.status === '已托管' && (
                 <button type="button" onClick={() => act('match', { id })}>
                   触发公平派单
@@ -627,6 +643,16 @@ export function Tasks() {
               </table>
             </div>
             {!t.rank.length && <p>等待派单快照</p>}
+            {t.previousRanks?.map(({ trace, rows }: { trace: string; rows: Row[] }, i: number) => (
+              <details key={trace}>
+                <summary>此前匹配 · 第 {i + 1} 轮</summary>
+                {rows.map((x) => (
+                  <p key={x.id}>
+                    {x.name} · {x.reason || x.result}
+                  </p>
+                ))}
+              </details>
+            ))}
           </section>
         </>
       )}
@@ -680,9 +706,12 @@ export function Tasks() {
             )}
             {own && ['等待候选', '已托管'].includes(t.status) && (
               <>
-                <button type="button" onClick={() => act('match', { id })}>
-                  重新匹配
-                </button>
+                {rematch}
+                {t.status === '已托管' && (
+                  <button type="button" onClick={() => act('match', { id })}>
+                    触发公平派单
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => show('取消悬赏', '原路退回 ' + amount, () => act('cancel', { id }))}
