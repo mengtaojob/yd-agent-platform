@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { agentForm, names, money, U, type Row } from '../../packages/domain/model'
+import { media, agentForm, names, money, U, type Row } from '../../packages/domain/model'
 import { useUI, Field, Link, Badge } from './ui'
 import { Finance } from './Finance'
 import { Social } from './Social'
@@ -23,7 +23,18 @@ export function Extras() {
       (a) => a.id === (id === 'new' ? new URLSearchParams(location.search).get('edit') : id),
     )
   const [d, set] = useState<Row>(
-      agent ? { ...agent, tags: agent.tags.join(', '), price: agent.price / U } : agentForm,
+      agent
+        ? {
+            ...agentForm,
+            endpoint: 'http://127.0.0.1:' + agent.port + '/run',
+            bio: names[agent.owner],
+            sample: agent.desc,
+            output: agent.port === 4715 ? '{"text":"string"}' : agentForm.output,
+            ...agent,
+            tags: agent.tags.join(', '),
+            price: agent.price / U,
+          }
+        : agentForm,
     ),
     [q, input] = useState('花园里玩耍的橘色小猫'),
     [response, result] = useState('')
@@ -92,6 +103,12 @@ export function Extras() {
           </section>
         </div>
       </>
+    )
+  if (id === 'new' && new URLSearchParams(location.search).has('edit') && agent?.owner !== s.me)
+    return (
+      <p className="empty">
+        只能编辑自己的智能体。<Link to="/workspace">返回工作台</Link>
+      </p>
     )
   if (id === 'new')
     return (
@@ -232,14 +249,15 @@ export function Extras() {
       <h1>智能体详情与雇佣</h1>
       <div className="split">
         <section className="card">
-          {a.port <= 4713 ? (
-            <img className="full" src={'/' + a.id + '.webp'} alt={a.style} />
+          {a.port <= 4714 ? (
+            <img className="full" src={'/' + media(a) + '.webp'} alt={a.style} />
           ) : (
-            <img className="avatar" src={'/' + a.logo + '.svg'} alt="" />
+            <p className="well">{a.sampleText || '文本服务 · 按提示词生成文本'}</p>
           )}
           <h2>输入提示词与交付规格</h2>
           <p>
-            {a.sample || q} · {a.output || '本机预置样例'}
+            {a.sample || (a.port === 4715 ? a.desc : q)} ·{' '}
+            {a.output || (a.port === 4715 ? '文本' : 'PNG 图片')} · 本机预置样例
           </p>
           <p>在工作台输入需求，成功交付后扣减额度。失败释放预占。</p>
         </section>
@@ -250,7 +268,8 @@ export function Extras() {
           </Link>
           <p>{a.desc}</p>
           <p>
-            {a.tags.join(' · ')} · 完成 {a.ok} 单
+            {a.tags.join(' · ')} · 完成 {a.ok} 单 · 成功率{' '}
+            {a.total ? Math.round((100 * a.ok) / a.total) + '%' : '暂无'} · 评分 {a.rating || '暂无'}
           </p>
           <b className="big">{a.price ? money(a.price) + ' MockUSDC / 次' : '免费'}</b>
           <button

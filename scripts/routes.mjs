@@ -30,6 +30,18 @@ const api = async (op, data) => {
 }
 try {
   await visit('/')
+  await click('标签与价格')
+  await p.getByLabel('必需标签（同时满足）').fill('IMAGE, fun')
+  await p.getByLabel('单次价格上限').fill('5')
+  const cards = await p.locator('article.agent h3').allTextContents()
+  assert(
+    cards.includes('DaliCraft') &&
+      cards.includes('PolyArt') &&
+      !cards.includes('ImiMagic') &&
+      !cards.includes('PixelNote'),
+  )
+  await click('清空筛选')
+  console.log('PASS §3.2 标签交集、价格上限和清空筛选')
   const upload = p.getByText('上传智能体', { exact: true }).first()
   await upload.focus()
   await p.keyboard.press('Enter')

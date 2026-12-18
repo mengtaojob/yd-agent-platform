@@ -1,19 +1,23 @@
 import { Grid2X2, List, Plus, ArrowRight } from 'lucide-react'
-import { cats, money, tags, names, type Agent } from '../../packages/domain/model'
+import { media, U, cats, money, tags, names, type Agent } from '../../packages/domain/model'
 import { Link, SearchBox, Tabs, useFilters, useUI } from './ui'
 export function Market() {
   const { s, show } = useUI(),
-    init = { q: '', cat: '全部', free: false, sort: '综合排序', list: false }
-  const [f, set] = useFilters('market', init)
+    init = { q: '', cat: '全部', free: false, required: '', max: '', sort: '综合排序', list: false }
+  const [f, set] = useFilters('market-v2:' + s.generation + ':' + s.me, init)
+  const required = tags(f.required)
+  const active = f.q || f.cat !== '全部' || f.free || required.length > 0 || f.max !== ''
   const list = s.agents.filter(
-    (a, i) =>
+    (a) =>
       a.status === '已上架' &&
       (!f.free || !a.price) &&
+      (f.max === '' || a.price <= Math.round(+f.max * U)) &&
+      required.every((x) => a.tags.includes(x)) &&
       (f.cat === '全部' || f.cat === a.cat) &&
       tags(f.q).every((x) =>
         [a.name, a.desc, a.style, a.cat, names[a.owner], ...a.tags].join(' ').toLowerCase().includes(x),
       ) &&
-      (f.sort !== '综合排序' || i < 6 || i >= 9 || f.q || f.cat !== '全部' || f.free),
+      (f.sort !== '综合排序' || !['pixel', 'render', 'bud'].includes(a.id) || active),
   )
   list.sort((a, b) =>
     f.sort === '热门'
@@ -28,8 +32,15 @@ export function Market() {
     show(
       a.name + ' · ' + a.style,
       <div className="stack">
-        <img className="full" alt={a.style} src={'/' + a.id + '.webp'} />
-        <p>{a.desc} · Stitch 预置样例</p>
+        {a.port === 4715 ? (
+          <p className="well">{a.sampleText || '文本服务 · 根据输入返回文本'}</p>
+        ) : (
+          <img className="full" alt={a.style} src={'/' + media(a) + '.webp'} />
+        )}
+        <p>{a.desc} · 本机预置样例</p>
+        <small>
+          @{names[a.owner]} · 通过评测 · {money(a.price)} USDC / 次
+        </small>
         <Link to={'/agents/' + a.id}>查看详情</Link>
       </div>,
     )
@@ -60,6 +71,36 @@ export function Market() {
               <option key={c}>{c}</option>
             ))}
           </select>
+          <details>
+            <summary className="link">
+              标签与价格{required.length || f.max !== '' ? ' · 已筛选' : ''}
+            </summary>
+            <div className="row">
+              <label>
+                必需标签（同时满足）
+                <input
+                  placeholder="image, fun"
+                  value={f.required}
+                  onChange={(e) => set({ required: e.target.value })}
+                />
+              </label>
+              <label>
+                单次价格上限 · USDC
+                <input
+                  type="number"
+                  min="0"
+                  step="0.000001"
+                  value={f.max}
+                  onChange={(e) => set({ max: e.target.value })}
+                />
+              </label>
+            </div>
+          </details>
+          {(active || f.sort !== '综合排序') && (
+            <button type="button" className="mini" onClick={() => set(init)}>
+              清空筛选
+            </button>
+          )}
         </div>
       </div>
       <div className="hero between">
@@ -83,7 +124,8 @@ export function Market() {
       <div className="stack tight" id="results">
         <div className="between">
           <h2>
-            {f.sort === '综合排序' ? '推荐智能体' : '智能体'} <span className="tag">{list.length}</span>
+            {f.sort === '综合排序' && !active ? '推荐智能体' : '智能体'}{' '}
+            <span className="tag">{list.length}</span>
           </h2>
           <div className="tools">
             <label>
@@ -112,20 +154,13 @@ export function Market() {
             </button>
           </div>
         </div>
-        {!list.length && (
-          <div className="empty">
-            没有符合条件的智能体{' '}
-            <button type="button" onClick={() => set(init)}>
-              清空筛选
-            </button>
-          </div>
-        )}
+        {!list.length && <div className="empty">没有符合条件的智能体，请放宽标签或价格限制。</div>}
         <div className={f.list ? 'stack list' : 'grid'}>
           {list.map((a) => (
             <article key={a.id} className="card agent">
-              {['poly', 'dali', 'imi'].includes(a.id) && (
+              {a.port <= 4713 && (
                 <button type="button" className="art" onClick={() => preview(a)}>
-                  <img alt={a.style} className="cover" src={'/' + a.id + '.webp'} />
+                  <img alt={a.style} className="cover" src={'/' + media(a) + '.webp'} />
                   <span>{a.style}</span>
                 </button>
               )}
@@ -160,6 +195,9 @@ export function Market() {
                 ) : (
                   <span className="status">免费</span>
                 )}
+                <button type="button" className="mini" onClick={() => preview(a)}>
+                  预览
+                </button>
                 <Link to={'/agents/' + a.id} cls={'btn mini ' + (!a.price ? 'primary' : '')}>
                   {a.price ? '查看详情' : '免费使用'}
                 </Link>
