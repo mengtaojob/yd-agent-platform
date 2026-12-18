@@ -158,7 +158,14 @@ export function Social() {
     )
   }
   if (area === 'office') {
-    const room = s.rooms.find((x) => x.id === view) || s.rooms[0],
+    const latest = s.tasks.find((t) => t.owner === s.me && t.public && !t.hist)
+    const recommended =
+      latest && (latest.cat === '视觉设计' ? 'art' : latest.cat === '编程' ? 'code' : 'paper')
+    const room =
+        s.rooms.find((x) => x.id === view) ||
+        s.rooms.find((x) => x.seats.includes(s.me)) ||
+        s.rooms.find((x) => x.id === recommended) ||
+        s.rooms[0],
       mine = room?.seats.includes(s.me),
       priv = id === 'private',
       owner = s.users.find((x) => x.id === (to || s.me)) || u
@@ -237,13 +244,13 @@ export function Social() {
                       key={x}
                       onClick={() => show('公开名片', nick(x) + ' · ' + room.name)}
                     >
-                      {nick(x)} · 已入座
+                      {nick(x)} · {room.online.includes(x) ? '在线' : '暂离'}
                     </button>
                   ))
                 : s.rooms.map((r) => (
                     <div className="between well" key={r.id}>
                       <b>
-                        {r.name} · {r.seats.length}/4
+                        {r.name} · {r.seats.length}/4 {r.id === recommended && ' · 推荐同主题'}
                       </b>
                       <Link to={'/office/tables/' + r.id}>查看座位</Link>
                     </div>
@@ -286,13 +293,19 @@ export function Social() {
                 room && (
                   <>
                     <p>入座后才能查看和发送消息</p>
-                    <button
-                      type="button"
-                      className="primary"
-                      onClick={() => act('join', { id: room.id }, '/office/tables/' + room.id)}
-                    >
-                      {room.seats.length === 4 ? '加入候补' : '加入办公桌'}
-                    </button>
+                    {room.queue.includes(s.me) ? (
+                      <button type="button" onClick={() => act('leave')}>
+                        已候补 · 退出排队
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={() => act('join', { id: room.id }, '/office/tables/' + room.id)}
+                      >
+                        {room.seats.length === 4 ? '加入候补' : '加入办公桌'}
+                      </button>
+                    )}
                   </>
                 )
               )}

@@ -227,7 +227,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
     case 'join':
     case 'leave': {
       check(op === 'leave' || (r && u.growth > 0))
-      if (r?.seats.includes(me)) return {}
+      if (op === 'join' && (r?.seats.includes(me) || r?.queue.includes(me))) return {}
       for (const room of s.rooms) {
         room.queue = room.queue.filter((x: string) => x !== me)
         if (room.seats.includes(me)) {
@@ -247,6 +247,9 @@ export function command(s: State, me: string, op: string, d: Row): Row {
     case 'chat':
       check(r?.seats.includes(me), '请先入座')
       r!.chat.push({ id: token, text: str(d.q), user: me })
+      for (const member of r!.seats)
+        if (member !== me && !get(s, member).mute)
+          note(s, member, '社区', r!.name + ' · 收到同桌消息', '/office/tables/' + id)
       return {}
     case 'mute':
       u.mute = !u.mute

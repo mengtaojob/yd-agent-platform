@@ -12,4 +12,6 @@ CREATE TABLE IF NOT EXISTS events(scene TEXT REFERENCES scenes, task TEXT,seq IN
 CREATE TABLE IF NOT EXISTS intents(scene TEXT PRIMARY KEY, body TEXT,created INTEGER);
 CREATE TABLE IF NOT EXISTS chainlogs(chain INTEGER,contract TEXT,tx TEXT,idx INTEGER,block INTEGER,body TEXT,PRIMARY KEY(chain,contract,tx,idx));
 CREATE TABLE IF NOT EXISTS workers(id TEXT PRIMARY KEY,at INTEGER);
-PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS presence(sid TEXT PRIMARY KEY REFERENCES sessions(id), at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS recent_presence ON presence(at);
+PRAGMA user_version=2;

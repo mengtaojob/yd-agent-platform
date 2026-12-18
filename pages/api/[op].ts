@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { randomUUID, createHash } from 'node:crypto'
-import { one, sql, read, tx, blocked, chain, reset, save } from '../../packages/storage/db'
+import { db, one, sql, read, tx, blocked, chain, reset, save } from '../../packages/storage/db'
 import { check, get, snapshot } from '../../packages/domain/core'
 import { call } from '../../packages/agent-sdk/gateway'
 import { command, endpoint } from '../../packages/domain/actions'
@@ -86,7 +86,25 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       while (blocked(scene) && Date.now() < deadline) await new Promise((ok) => setTimeout(ok, 100))
       check(!blocked(scene), '等待链上确认超时，请查看本机链和索引服务，恢复后自动核验')
     }
-    const state = tx(() => snapshot(read(scene), user, !!disconnected))
+    const state = tx(() => {
+      const now = Date.now()
+      sql(
+        'INSERT INTO presence VALUES(?,?) ON CONFLICT(sid) DO UPDATE SET at=excluded.at WHERE presence.at < excluded.at-2000',
+        sid,
+        now,
+      )
+      const online = new Set(
+        db
+          .prepare(
+            'SELECT DISTINCT user FROM sessions JOIN presence ON sid=sessions.id WHERE scene=? AND at>?',
+          )
+          .all(scene, now - 8000)
+          .map((row) => row.user),
+      )
+      const data = snapshot(read(scene), user, !!disconnected)
+      for (const room of data.rooms) room.online = room.seats.filter((who: string) => online.has(who))
+      return data
+    })
     if (user === 'ops') {
       // 健康探测在数据库锁外并行进行，只访问内置进程。
       state.services = await Promise.all(
