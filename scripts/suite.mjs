@@ -19,6 +19,7 @@ function run(...args) {
 }
 const ts = (file) => run('--import', 'tsx', 'scripts/' + file + '.ts')
 ts('fair')
+ts('callback')
 ts('recovery')
 const fd = openSync('.local/suite-server.log', 'w')
 const start = () => spawn(process.execPath, ['scripts/start.mjs'], { stdio: ['ignore', fd, fd] })
