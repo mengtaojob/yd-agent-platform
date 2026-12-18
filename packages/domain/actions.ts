@@ -248,6 +248,8 @@ export function command(s: State, me: string, op: string, d: Row): Row {
           s.agents.find((a) => a.id === x.winner)?.owner === me,
       )
       check(!d.work || work)
+      const selected = work?.slots.find((x) => x.id === work.winner)
+      check(!work || selected?.url || selected?.text, '没有可分享的交付')
       s.posts.unshift({
         text: str(d.q),
         owner: me,
@@ -255,7 +257,9 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         topic: '作品分享',
         work: work?.id,
         agent: work?.winner,
-        url: work?.slots.find((x) => x.id === work.winner)?.url,
+        url: selected?.url,
+        workText: selected?.text,
+        agentName: selected?.name,
         base: 0,
         likes: [],
         saved: [],
@@ -281,7 +285,9 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       check(p)
       check(!d.to || p.comments.some((x: Row) => x.user === d.to))
       p.comments.push({ id: token, user: me, text: str(d.q), to: d.to })
-      note(s, p.owner, '社区', '收到评论', '/community/posts/' + id)
+      for (const user of new Set([p.owner, d.to]))
+        if (user && user !== me)
+          note(s, user, '社区', user === d.to ? '收到回复' : '收到评论', '/community/posts/' + id)
       break
     case 'join':
     case 'leave': {

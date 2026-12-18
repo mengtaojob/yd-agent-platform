@@ -18,6 +18,7 @@ function run(...args) {
   if (result.status !== 0) throw Error('测试失败 ' + args.join(' '))
 }
 const ts = (file) => run('--import', 'tsx', 'scripts/' + file + '.ts')
+ts('social')
 ts('flow')
 ts('seed')
 ts('fair')

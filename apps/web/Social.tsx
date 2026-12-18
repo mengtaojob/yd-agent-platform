@@ -152,12 +152,14 @@ export function Social() {
                 </div>
               </div>
             ))}
-          {!notes.length && <p>暂无通知</p>}
+          {!notes.some((n) => kind === '全部' || n.kind === kind) && <p>暂无通知</p>}
         </section>
       </>
     )
   }
   if (area === 'office') {
+    if (id === 'tables' && !s.rooms.some((x) => x.id === view))
+      return <Link to="/office">办公桌不存在，返回办公大厅</Link>
     const latest = s.tasks.find((t) => t.owner === s.me && t.public && !t.hist)
     const recommended =
       latest && (latest.cat === '视觉设计' ? 'art' : latest.cat === '编程' ? 'code' : 'paper')
@@ -324,6 +326,8 @@ export function Social() {
         (kind === '全部' || kind === p.topic || (kind === '收藏' && p.saved.includes(s.me))) &&
         (!detail && !creator ? [p.text, nick(p.owner), p.topic].join('').includes(q) : true),
     )
+  if ((creator && !s.users.some((x) => x.id === id)) || (detail && !posts.length))
+    return <Link to="/community">作者或动态不存在，返回社区</Link>
   return (
     <>
       <h1>{creator ? nick(id) : detail ? '帖子详情与互动' : '社区动态广场'}</h1>
@@ -334,8 +338,12 @@ export function Social() {
               @{names[id]} ·{' '}
               {(id === 'neo' ? 1284 : 0) + s.following.filter((x: Row) => x.to === id).length} 粉丝
             </b>
-            <button type="button" onClick={() => act('follow', { to: id })}>
-              {s.following.some((x: Row) => x.user === s.me && x.to === id) ? '取消关注' : '关注开发者'}
+            <button type="button" disabled={id === s.me} onClick={() => act('follow', { to: id })}>
+              {id === s.me
+                ? '本人主页'
+                : s.following.some((x: Row) => x.user === s.me && x.to === id)
+                  ? '取消关注'
+                  : '关注开发者'}
             </button>
           </div>
           {s.agents
@@ -385,6 +393,12 @@ export function Social() {
               <Link cls="link" to={'/community/posts/' + p.id}>
                 {p.text}
               </Link>
+              {p.work && (
+                <Link cls="link" to={'/tasks/' + p.work + '/receipt'}>
+                  {p.work} · {p.agentName || p.agent} · 入选作品
+                </Link>
+              )}
+              {p.workText && <p className="well">{p.workText}</p>}
               {p.url && (
                 <button
                   type="button"
@@ -399,7 +413,7 @@ export function Social() {
                   赞 {p.base + p.likes.length}
                 </button>
                 <button type="button" onClick={() => act('bookmark', { id: p.id })}>
-                  收藏 {p.saved.length + (p.id === 'cat' ? 8 : 0)}
+                  收藏 {p.savedCount + (p.id === 'cat' ? 8 : 0)}
                 </button>
                 <Link to={'/community/posts/' + p.id}>评论 {p.comments.length}</Link>
                 {p.agent && <Link to={'/agents/' + p.agent}>相关智能体</Link>}
@@ -459,8 +473,8 @@ function Post() {
         act('post', { q, work }, '/community')
       }}
     >
-      <textarea maxLength={280} required onChange={(e) => set(e.target.value)} />
-      <select onChange={(e) => pick(e.target.value)}>
+      <textarea aria-label="动态内容" maxLength={280} required onChange={(e) => set(e.target.value)} />
+      <select aria-label="主动公开入选作品" onChange={(e) => pick(e.target.value)}>
         <option value="">不附作品</option>
         {s.tasks
           .filter((t) => t.winner && s.agents.find((a) => a.id === t.winner)?.owner === s.me)
@@ -470,7 +484,8 @@ function Post() {
             </option>
           ))}
       </select>
-      <button type="submit" className="primary">
+      {work && <p>发布后所有人都可查看该任务的入选成果与回执。</p>}
+      <button type="submit" disabled={!q.trim()} className="primary">
         确认发布
       </button>
     </form>

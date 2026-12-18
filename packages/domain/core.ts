@@ -266,6 +266,11 @@ export function snapshot(s: State, me: string, disconnected = false): State {
               output: undefined,
             },
       ),
+    posts: s.posts.map((p) => ({
+      ...p,
+      savedCount: p.saved.length,
+      saved: p.saved.filter((id: string) => id === me),
+    })),
     hires: s.hires
       .filter(mine)
       .map((h) => ({ ...h, free: s.agents.find((a) => a.id === h.id)?.price === 0 })),
