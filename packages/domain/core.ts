@@ -261,7 +261,9 @@ export function snapshot(s: State, me: string, disconnected = false): State {
               output: undefined,
             },
       ),
-    hires: s.hires.filter(mine),
+    hires: s.hires
+      .filter(mine)
+      .map((h) => ({ ...h, free: s.agents.find((a) => a.id === h.id)?.price === 0 })),
     ledger: s.ledger
       .filter(
         (r) =>

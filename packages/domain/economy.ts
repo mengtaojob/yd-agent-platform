@@ -117,6 +117,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     check((a.rounds?.length === 3 && a.rounds.every((r: Row) => r.pass)) || !a.endpoint, '需三轮通过')
     check(!a.manual || (a.review?.pass && a.review.v === a.v), '需独立人工复核通过')
     a.firstListed ??= a.endpoint ? s.now : a.born
+    for (const h of s.hires) if (h.id === id) h.free = a.price === 0
     a.status = '已上架'
     a.last = s.now
     if (a.endpoint)
@@ -146,8 +147,9 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
         intent(s, 'hire', { user: me, to: a.owner, n: a.price, id: token })
       } else h.free = true
     } else {
-      check(h && !h.pending && (h.free || h.count > 0) && a.busy < a.cap, '额度不足或服务繁忙')
+      check(h && !h.pending && (a.price === 0 || h.count > 0) && a.busy < a.cap, '额度不足或服务繁忙')
       a.busy++
+      h.free = a.price === 0
       h.pending = true
       enqueue(s, '调用', { user: me, id, token, q: str(d.q) })
     }

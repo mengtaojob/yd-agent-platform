@@ -33,3 +33,25 @@ for (const v of [1, 2]) {
 assert.equal(s.rewards.length, 1)
 assert.equal(s.audit.length, 2)
 console.log('PASS T01 复核退回、改版、旧版拦截、自动上架与奖励一次')
+command(s, 'mint', 'hire', { id, price: 0 })
+function relist(price: number) {
+  command(s, 'clay', 'register', { ...body, id, manual: false, price })
+  for (let i = 1; i <= 3; i++) finish(s, s.jobs.at(-1)!, { output: { text: '新版样例' } })
+  assert.equal(s.agents.at(-1)?.status, '已上架')
+}
+relist(5000000)
+const h = s.hires[0]
+assert(!h.free)
+h.free = true // 旧版本缓存不能绕过现价
+assert.throws(() => command(s, 'mint', 'use', { id, q: '测试' }))
+command(s, 'mint', 'hire', { id, price: 5000000 })
+relist(0)
+command(s, 'mint', 'use', { id, q: '免费时保留已购额度' })
+finish(s, s.jobs.at(-1)!, { output: { text: '成功' } })
+assert.equal(h.count, 1)
+relist(5000000)
+command(s, 'mint', 'use', { id, q: '消耗一次' })
+finish(s, s.jobs.at(-1)!, { output: { text: '成功' } })
+assert.equal(h.count, 0)
+assert.equal(s.ledger.filter((x) => x.kind === '雇佣').length, 1)
+console.log('PASS T02 改价按新版本判断免费资格，保留已购额度并只扣一次')

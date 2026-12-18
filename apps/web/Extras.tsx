@@ -56,7 +56,9 @@ export function Extras() {
                   <h3>
                     {a.name} · {h.free ? '无限次' : '剩余 ' + h.count + ' 次'}
                   </h3>
-                  {h.free || h.count ? (
+                  {a.status !== '已上架' ? (
+                    <small>暂不可用 · {a.status}，已购额度保留</small>
+                  ) : h.free || h.count ? (
                     <button
                       type="button"
                       disabled={h.pending}
