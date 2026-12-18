@@ -10,23 +10,23 @@
 > lint
 > biome lint apps packages scripts pages
 
-Checked 48 files in 9ms. No fixes applied.
+Checked 49 files in 9ms. No fixes applied.
 
 > build
 > next build --webpack
 
 ▲ Next.js 16.5.3 (webpack)
-✓ Running next.config.mjs took 7ms
+✓ Running next.config.mjs took 6ms
 - Experiments (use with caution):
   · cpus: 4
 
   Running TypeScript ...
-  Finished TypeScript in 790ms ...
+  Finished TypeScript in 635ms ...
   Creating an optimized production build ...
-✓ Compiled successfully in 557ms
+✓ Compiled successfully in 379ms
   Collecting page data using 4 workers ...
   Generating static pages using 4 workers (0/3) ...
-✓ Generating static pages using 4 workers (3/3) in 20ms
+✓ Generating static pages using 4 workers (3/3) in 13ms
   Finalizing page optimization ...
   Collecting build traces ...
 
@@ -52,33 +52,34 @@ Route (pages)
 }
 PASS 新手加分、防饥饿、资格过滤
 PASS T05 T20 回调签名、过期尝试、任务、席位、身份、追踪号、重复及终态保护
-Worker Wtest2-34671
-Worker Wtest1-34670
-Agent 4711 34669
-killed 34670 trace 654c3e0d-3517-4e0f-a693-b674a512996d
-4711 654c3e0d-3517-4e0f-a693-b674a512996d completed
-PASS T18 T19 Wtest2-34671 接管，投递 2 业务 1 有效交稿 1，另一单等待，容量归还
+PASS T22 未获胜上架可领取、版本及克隆去重、自雇与本人派单回避、退款释放、重复任务、每日上限与总量
+Worker Wtest2-35127
+Worker Wtest1-35126
+Agent 4711 35125
+killed 35126 trace aac81df5-5c1c-43f6-b6e1-afef162e07f3
+4711 aac81df5-5c1c-43f6-b6e1-afef162e07f3 completed
+PASS T18 T19 Wtest2-35127 接管，投递 2 业务 1 有效交稿 1，另一单等待，容量归还
 PASS T20 错误签名与过期签名被拒绝
 PASS 会话读写、同键重试/冲突、拒绝伪造运营和未入座发言
 PASS T01 T22 评测拒绝、修复、上架防重复
 PASS T02 免费重复、付费单次、耗尽
-settled YD-1031 1 poly momo SIM-43bb7118-1ae5d1e0
-settled YD-1032 2 imi lens SIM-43bb7118-2b03bf55
-settled YD-1033 3 a-027bc0b4 clay SIM-43bb7118-d5a5a7d8
+settled YD-1031 1 poly momo SIM-b70c4c14-839ba296
+settled YD-1032 2 imi lens SIM-b70c4c14-23968f20
+settled YD-1033 3 a-9e76c430 clay SIM-b70c4c14-bc1727cd
 PASS T03 T04 T05 T06 T08 T24 T25 席位、回避、重试、策略阻断、唯一支付及终态
 PASS T09 双方激励
 PASS T10 T11 T23 回避、三种裁决、补交与执行
-YD-1037 重试耗尽 待验收 [ 'a-027bc0b4', 'poly', 'imi' ]
+YD-1037 重试耗尽 待验收 [ 'a-9e76c430', 'poly', 'imi' ]
 YD-1038 丢失确认 待验收 [ 'poly', 'dali', 'imi' ]
-YD-1039 投递失败 待验收 [ 'a-027bc0b4', 'dali', 'imi' ]
+YD-1039 投递失败 待验收 [ 'a-9e76c430', 'dali', 'imi' ]
 YD-1040 无候选 已退款 []
-YD-1041 全部失败 已退款 [ 'a-027bc0b4', 'bud', 'imi' ]
+YD-1041 全部失败 已退款 [ 'bud', 'dali', 'imi' ]
 YD-1042 部分交付 待验收 [ 'poly', 'dali', 'imi' ]
 PASS AF 两个 Worker 心跳及五个 Agent 端点健康探测
 PASS T05 T07 T14 T19 候补、退款、丢确认、四次投递与补偿
-PASS T06 T25 poly momo YD-1031 SIM-be6a64a7-ccfcd792
-PASS T06 T25 dali neo YD-1031 SIM-b34a9869-cf77ebbb
-PASS T06 T25 imi lens YD-1031 SIM-8df17a53-5e6199a8
+PASS T06 T25 poly momo YD-1031 SIM-cd57f4eb-019837d6
+PASS T06 T25 dali neo YD-1031 SIM-6b60df10-b587b2b1
+PASS T06 T25 imi lens YD-1031 SIM-a994bc41-b79218ec
 PASS T08 T10 余额不足与争议费拒绝，池未变
 PASS T23 并发验收与开案互斥、超时升级保持冻结
 PASS T18 T20 无关、空输出与非白名单端点拦截
@@ -88,16 +89,16 @@ PASS T15 T24 三个 Chrome 上下文、同桌消息、未授权隔离、满桌�
 PASS T12 提案 121、点赞 37、粉丝 1285、未读 3→2→0，截止后规则升级
 PASS Esc 取消确认并返回原按钮
 PASS T25 调度断线重连，原事件前缀保持一致
-sim YD-1031 dali SIM-33754e8d-28913cc8
+sim YD-1031 dali SIM-baf10815-2388bf56
 PASS 选择、托管、刷新、对比、验收、回执及奖励 []
-PASS 30 USDC 品牌图标、独立开案、5 YD 入池、三人裁决、唯一退款 SIM YD-1032 DIS-1032 SIM-33754e8d-91aae86a
+PASS 30 USDC 品牌图标、独立开案、5 YD 入池、三人裁决、唯一退款 SIM YD-1032 DIS-1032 SIM-baf10815-df729ba7
 PASS 键盘进入上传表单
 环路校验返回预期 409
 / 智能体市场
 /agents/dali 智能体详情与雇佣
 /workspace 我的智能体
 /agents/new 上传智能体
-/agents/a-209acc78/evaluation ClayBloom1797552629238 · 入驻能力评测
+/agents/a-bd176ecd/evaluation ClayBloom1797552730921 · 入驻能力评测
 /tasks 任务大厅
 /tasks/new 发布悬赏任务
 /tasks/YD-1033/escrow 确认资金托管
@@ -119,7 +120,7 @@ PASS 键盘进入上传表单
 /tasks/YD-1024/strategy 托管与赎回
 /tasks/YD-1023/dispute 争议缴费与 DAO 池
 /workflows 多 Agent 工作流编排
-/workflows/runs/WF-65fe3b1d 工作流执行监控 · WF-65fe3b1d
+/workflows/runs/WF-9ccf97f6 工作流执行监控 · WF-9ccf97f6
 /tasks/YD-1024/recovery 异常任务与候补重派
 /ops/queue 运营监控与死信补偿
 /office 3D 虚拟办公大厅
