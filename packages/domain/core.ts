@@ -110,7 +110,6 @@ export function initial(scene: string): State {
       reason: ['', '', '', '历史候补', '缺 fun', '无余量'][i],
       tags: s.agents.find((a) => a.id === id)?.tags.join(', '),
     }))
-    icon.spec = '可编辑 SVG 源文件与透明 PNG'
     cat.strategy = true
     cat.vault = '已足额赎回'
     s.cases.push({
@@ -132,7 +131,17 @@ export function initial(scene: string): State {
       t.lockId = 'SIM-历史-' + t.id
       if (i === 3) t.receipt = 'SIM-退款-1022'
       function line(from: string, to: string, kind: string, at: number, n = t.amount, coin = 'USDC') {
-        s.ledger.push({ id: t.id, n, from, to, coin, kind, at, tx: t.lockId, seq: s.ledger.length + 1 })
+        s.ledger.push({
+          id: t.id,
+          n,
+          from,
+          to,
+          coin,
+          kind,
+          at,
+          tx: kind === '托管' ? t.lockId : kind === '争议费' ? 'SIM-争议费-DIS-1023' : t.receipt,
+          seq: s.ledger.length + 1,
+        })
       }
       line('mint', t.id, '托管', t.created)
       if (i === 1) line(t.id, 'neo', '放款', base - 6818e3)

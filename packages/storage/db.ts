@@ -80,3 +80,31 @@ export function reset(scene: string) {
   save(s)
   return s
 }
+
+// 仅升级只读样本，保留已有会话、用户任务、账户、评测和命令去重记录。
+export function upgradeArchive() {
+  if (chain) return
+  tx(() => {
+    const row = one("SELECT body FROM scenes WHERE scene='快照'")
+    if (!row) return
+    const s: State = JSON.parse(row.body)
+    if (s.archiveVersion >= 2) return
+    const ref = initial('快照')
+    const ids = new Set(s.tasks.filter((t) => t.hist).map((t) => t.id))
+    s.tasks = s.tasks.map((t) => {
+      const original = t.hist && ref.tasks.find((x) => x.id === t.id)
+      if (!original) return t
+      sql('DELETE FROM events WHERE scene=? AND task=?', s.scene, t.id)
+      return original
+    })
+    for (const r of ref.ledger) {
+      const old = s.ledger.find((x) => x.seq === r.seq && x.id === r.id && x.kind === r.kind)
+      if (!old || !ids.has(r.id)) continue
+      Object.assign(old, { at: r.at, tx: r.tx })
+      sql('UPDATE journal SET payload=? WHERE scene=? AND seq=?', JSON.stringify(old), s.scene, old.seq)
+    }
+    s.archiveVersion = 2
+    save(s)
+  })
+}
+upgradeArchive()

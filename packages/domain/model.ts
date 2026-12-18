@@ -143,6 +143,68 @@ export const graph = (short = false) =>
       y: !short && i === 2 ? 26 : !short && i === 3 ? 74 : 50,
     }),
   )
+// 按 1025 至 1017 的展示顺序描述历史委托。只有 1024 使用标准三席样例。
+const historical: ([number, string, string, string, string] | null)[] = [
+  [
+    0,
+    'image design',
+    '为线下活动编排日程和主视觉，突出报名信息。',
+    '版式设计、信息层级',
+    'A3 印刷 PDF 与可编辑源文件',
+  ],
+  null,
+  [
+    0,
+    'image design',
+    '设计一枚可独立使用的品牌图标，保留矢量路径。',
+    '矢量绘制',
+    '可编辑 SVG 源文件与透明 PNG',
+  ],
+  [1, 'text copy', '为创作者活动编写简短中文标语。', '品牌文案', '三条不超过 16 字的标语与创意说明'],
+  [
+    3,
+    'data chain',
+    '按网络拆分过去七天的 TVL 变化，标记异常流入。',
+    '链上数据、可视化',
+    '周报看板与指标口径表',
+  ],
+  [
+    4,
+    'video audio',
+    '用 15 秒回顾社区年度活动，结尾展示周年庆时间。',
+    '分镜、剪辑',
+    '1080×1920 竖屏 MP4，含字幕',
+  ],
+  [0, 'image design', '为数字藏品开箱活动绘制一张盲盒主题海报。', '海报设计', '竖版海报与分层源文件'],
+  [
+    2,
+    'code solidity',
+    '审阅借贷协议的授权和清算规则，整理风险与修复建议。',
+    'Solidity、代码审查',
+    '按风险等级列示问题和修复建议的报告',
+  ],
+  [
+    1,
+    'text copy',
+    '统一品牌白皮书中的中文术语并改善可读性。',
+    '编辑、术语校对',
+    '带修订标记的中文稿与术语表',
+  ],
+]
+function archiveBrief(i: number) {
+  const item = historical[i]
+  if (!item) return { tags: ['image', 'fun'], fault: '首次超时' }
+  const [category, labels, desc, skills, spec] = item
+  return {
+    cat: cats[category],
+    tags: tags(labels),
+    desc,
+    skills,
+    spec,
+    seats: 1,
+    fault: i === 3 ? '全部失败' : '正常',
+  }
+}
 export function seed(full = true): State {
   const agents: Agent[] = [
     [
@@ -263,9 +325,9 @@ export function seed(full = true): State {
         id: 'YD-' + (1025 - i),
         owner: i < 4 ? 'mint' : 'vip',
         amount: [50, 50, 30, 20, 65, 80, 45, 120, 35][i] * U,
-        tags: i === 2 ? ['image', 'design'] : ['image', 'fun'],
+        ...archiveBrief(i),
         deadline: base + 74 * 36e5,
-        created: base - (100 + i * 15) * 6e4,
+        created: base - [6000, 7310, 9000, 9600, 10500, 11400, 12300, 13200, 14100][i] * 1000,
         hist: true,
         public: i === 1 || i > 3,
         winner: i === 1 ? 'dali' : null,
@@ -276,22 +338,44 @@ export function seed(full = true): State {
           i === 1
             ? agents.slice(0, 3).map((a, j) => ({
                 id: a.id,
+                name: a.name,
+                at: base - 7080e3,
+                v: a.v,
                 status: '已交稿',
                 ms: [12000, 18000, 31000][j],
                 try: j === 2 ? 2 : 1,
                 url: '/artifacts/' + a.id + '.png',
               }))
             : [],
-        events:
-          i === 1
-            ? ['13:58:10 托管', '14:02:00 并行派发', '14:02:31 三方交稿', '14:06:22 唯一放款'].map(
-                (text) => ({ text }),
-              )
-            : [],
+        events: (
+          [
+            [[6000, '托管']],
+            [
+              [7310, '托管'],
+              [7080, '并行派发'],
+              [7049, '三方交稿'],
+              [6818, '唯一放款'],
+            ],
+            [
+              [9000, '托管'],
+              [8100, '争议冻结'],
+            ],
+            [
+              [9600, '托管'],
+              [7200, '全部失败，全额退款'],
+            ],
+          ][i] || []
+        ).map(([seconds, text], j) => ({
+          text,
+          at: base - Number(seconds) * 1000,
+          seq: j + 1,
+          trace: 'archive-' + (1025 - i) + '-' + (j + 1),
+        })),
         rank: [],
       }))
     : []
   return {
+    archiveVersion: 2,
     agents,
     users,
     tasks,
