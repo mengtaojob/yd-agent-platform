@@ -91,6 +91,45 @@ function Settings({ policy }: { policy: Policy }) {
     </details>
   )
 }
+function ServiceControl({ a }: { a: Row }) {
+  const { act, show, busy } = useUI()
+  const [reason, set] = useState('')
+  const restrict = a.status !== '受限',
+    label = restrict ? '限制接单' : '解除限制'
+  return (
+    <div className="line stack tight">
+      <b>
+        {a.name} v{a.v} · {a.status}
+      </b>
+      {a.restriction && <small>{a.restriction}</small>}
+      <div className="row">
+        <input
+          aria-label={a.name + '操作原因'}
+          placeholder="填写操作原因"
+          value={reason}
+          maxLength={280}
+          onChange={(e) => set(e.target.value)}
+        />
+        <button
+          type="button"
+          disabled={busy || !reason.trim()}
+          onClick={() =>
+            show(
+              label,
+              a.name +
+                ' · ' +
+                reason +
+                (restrict ? '。已派发的席位照常执行。' : '。作者确认后才能恢复接单。'),
+              () => act('restrict', { id: a.id, v: a.v, restrict, reason }),
+            )
+          }
+        >
+          {label}
+        </button>
+      </div>
+    </div>
+  )
+}
 function Health() {
   const { s } = useUI()
   const attempts = s.jobs.filter((j) => ['执行', '延迟重试'].includes(j.type) && j.ms != null)
@@ -146,6 +185,12 @@ export function Flow() {
         <h1>运营监控与死信补偿</h1>
         <WorkLinks />
         <Health />
+        <details className="card">
+          <summary>智能体接单限制</summary>
+          {s.serviceControls?.map((a: Row) => (
+            <ServiceControl key={a.id + a.v + a.status} a={a} />
+          ))}
+        </details>
         <Settings key={s.policy?.version ?? 1} policy={s.policy ?? baseline} />
         {s.pendingReviews?.map((a: Row) => (
           <Review a={a} key={a.id + '-' + a.v} />

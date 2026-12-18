@@ -201,7 +201,7 @@ export function Extras() {
         <section className="card">
           <div className="between">
             <h2>
-              v{a.v} · {a.rounds?.filter((r: Row) => r.pass).length || 0}/3
+              v{a.v} · {a.rounds ? a.rounds.filter((r: Row) => r.pass).length + '/3' : '内置演示服务'}
             </h2>
             <Badge text={a.status} />
           </div>
@@ -223,7 +223,11 @@ export function Extras() {
           {a.status === '待人工复核' && <p>等待独立运营人员核对样例。复核完成前不可接单。</p>}
           {a.owner === s.me && (
             <div className="row">
-              <Link to={'/agents/new?edit=' + id}>编辑并复测</Link>
+              {a.status === '受限' ? (
+                <p>已限制接单 · {a.restriction}</p>
+              ) : (
+                <Link to={'/agents/new?edit=' + id}>编辑并复测</Link>
+              )}
               {a.status === '评测失败' && (
                 <button type="button" className="primary" onClick={() => act('repair', { id })}>
                   修复并复测

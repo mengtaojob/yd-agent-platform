@@ -235,6 +235,11 @@ export function snapshot(s: State, me: string, disconnected = false): State {
         ? c
         : { ...c, proofs: ['案件材料仅当事双方和本案仲裁员可见'] },
     ),
+    serviceControls: ops
+      ? s.agents
+          .filter((a) => a.owner !== me && ['已上架', '离线', '已暂停', '受限'].includes(a.status))
+          .map(({ id, name, v, status, restriction }) => ({ id, name, v, status, restriction }))
+      : [],
     pendingReviews: ops
       ? s.agents
           .filter((a) => a.status === '待人工复核')
@@ -261,6 +266,7 @@ export function snapshot(s: State, me: string, disconnected = false): State {
               archive: undefined,
               rounds: undefined,
               review: undefined,
+              restriction: undefined,
               sample: undefined,
               input: undefined,
               output: undefined,

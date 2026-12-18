@@ -113,7 +113,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
     case 'register':
     case 'repair': {
       check(
-        !id || (a && a.owner === me && a.busy === 0 && !['待评测', '测试中'].includes(a.status)),
+        !id || (a && a.owner === me && a.busy === 0 && !['待评测', '测试中', '受限'].includes(a.status)),
         '仅作者可编辑空闲版本',
       )
       if (op === 'repair') {
@@ -181,6 +181,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         busy: 0,
         ok: a?.ok || 0,
         total: a?.total || 0,
+        rating: a?.rating,
         v: (a?.v || 0) + 1,
         archive: [...(a?.archive || []), ...(a?.rounds || [])],
         rounds: [],
@@ -196,6 +197,24 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       else s.agents.push(next)
       if (!d.draft) enqueue(s, '评测', { id: next.id, v: next.v, i: 1 })
       return { id: next.id, url: d.draft ? '/workspace' : '/agents/' + next.id + '/evaluation' }
+    }
+    case 'restrict': {
+      check(
+        me === 'ops' && a && a.owner !== me && a.v === d.v && typeof d.restrict === 'boolean',
+        '无运营权限或版本已变化',
+      )
+      check(
+        d.restrict ? ['已上架', '已暂停', '离线'].includes(a.status) : a.status === '受限',
+        '当前状态无法变更',
+      )
+      const reason = str(d.reason)
+      a.status = d.restrict ? '受限' : '已暂停'
+      a.restriction = d.restrict ? reason : undefined
+      const text =
+        a.name + ' v' + a.v + (d.restrict ? ' 已限制新接单' : ' 已解除限制，请确认上架') + ' · ' + reason
+      audit(s, '运营 ' + a.id + ' ' + text)
+      note(s, a.owner, '任务', text, '/agents/' + a.id + '/evaluation')
+      break
     }
     case 'moderate': {
       check(
