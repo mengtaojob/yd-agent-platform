@@ -42,8 +42,16 @@ export async function call(port: number, path: string, b: Row, timeout = 5000) {
     })
     out = await res.json()
   }
-  check(out.traceId === b.traceId && out.attempt === b.attempt, '关联 ID 不匹配')
+  correlate(b, out)
   return out
+}
+export function correlate(request: Row, result: Row) {
+  check(
+    ['traceId', 'taskId', 'slotId', 'agentId', 'version', 'attempt'].every(
+      (k) => result?.[k] === request[k],
+    ),
+    '关联 ID 不匹配',
+  )
 }
 export function validate(out: Row, prompt: string) {
   check(out.status === 'completed' && out.output, '无结果')

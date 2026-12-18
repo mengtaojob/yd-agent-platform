@@ -151,7 +151,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       a.busy++
       h.free = a.price === 0
       h.pending = true
-      enqueue(s, '调用', { user: me, id, token, q: str(d.q) })
+      enqueue(s, '调用', { user: me, id, v: a.v, token, q: str(d.q) })
     }
     return result
   }

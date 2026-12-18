@@ -17,6 +17,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
         j.trace === result.traceId &&
         j.id === result.taskId &&
         j.i === result.slotId &&
+        j.v === result.version &&
+        ['completed', 'failed'].includes(result.status) &&
         (j.try || 1) === result.attempt &&
         result.agentId === (j.agent || j.id)
       if (valid) j.callback = result.status

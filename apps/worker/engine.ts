@@ -269,6 +269,7 @@ export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
         a?.endpoint?.split('/').pop() || 'run',
         {
           taskId: j.id,
+          version: j.v,
           slotId: j.i,
           agentId: j.agent || a?.id,
           attempt: j.try || 1,

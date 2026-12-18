@@ -19,9 +19,9 @@ app.get('/status/:traceId', (req, res) => {
   res.json(cache.get(traceId) || {})
 })
 async function run(b: Row, path: string): Promise<Row> {
-  const { traceId, attempt, input, taskId, slotId, agentId } = b,
+  const { traceId, attempt, input, taskId, slotId, agentId, version } = b,
     prompt = String(input.prompt),
-    out: Row = { traceId, taskId, slotId, agentId, attempt, status: 'completed', progress: 100 }
+    out: Row = { traceId, taskId, slotId, agentId, version, attempt, status: 'completed', progress: 100 }
   await sleep(b.delay || 90)
   if (path === 'empty') return out
   if (b.node) {
