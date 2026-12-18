@@ -47,6 +47,8 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       const { user, scene, disconnected } = session(),
         s = read(scene)
       if (op === 'state') return {}
+      const expected = req.headers['x-yd-context']
+      if (expected) check(expected === user + '/' + s.generation, '身份或场景已变化，请重新核对后提交')
       if (op === 'probe') return { sample }
       const scope = [scene, s.generation, user, sid].join('/'),
         hash = createHash('sha256')
@@ -72,9 +74,26 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       } else {
         check(
           !disconnected ||
-            !['authorize', 'lock', 'accept', 'claim', 'hire', 'dispute', 'judge', 'yield'].includes(op),
+            ![
+              'authorize',
+              'revoke',
+              'lock',
+              'accept',
+              'claim',
+              'hire',
+              'dispute',
+              'judge',
+              'yield',
+              'retryPay',
+              'recheck',
+              'cancel',
+            ].includes(op),
           '请在钱包连接演示账户',
         )
+        if (d.expectedVersion != null) {
+          const t = s.tasks.find((t) => t.id === d.id)
+          check(t && (t.version ?? 1) === d.expectedVersion, '任务内容已变更，请重新核对预算与交付要求')
+        }
         result = command(s, user, op, d)
         save(s)
       }
@@ -87,6 +106,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       while (blocked(scene) && Date.now() < deadline) await new Promise((ok) => setTimeout(ok, 100))
       check(!blocked(scene), '等待链上确认超时，请查看本机链和索引服务，恢复后自动核验')
     }
+    check(session().user === user && session().scene === scene, '会话已切换，请刷新查看结果')
     const state = tx(() => {
       const now = Date.now()
       sql(

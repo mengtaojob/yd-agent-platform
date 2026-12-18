@@ -362,7 +362,7 @@ export function Tasks() {
     strategy: '托管与赎回',
     dispute: '争议缴费与 DAO 池',
   }
-  if (view === 'edit' && editable) return <Editor task={t} />
+  if (view === 'edit' && editable && t.status === '草稿') return <Editor task={t} />
   if (
     !title[view] ||
     (!editable && view === 'escrow') ||
@@ -459,7 +459,11 @@ export function Tasks() {
               托管后锁定需求与总价。{t.strategy ? '启用 MockYieldVault，赎回足额后支付。' : '隔离托管。'}{' '}
               仅支付给入选作者。
             </div>
-            <Link to={path + 'edit'}>返回编辑</Link>
+            {t.status === '草稿' ? (
+              <Link to={path + 'edit'}>返回编辑</Link>
+            ) : (
+              <p>授权金额已确认。如需编辑，请先撤销授权。</p>
+            )}
           </section>
           <aside className="card">
             <h2>托管账单明细</h2>

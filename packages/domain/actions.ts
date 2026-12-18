@@ -21,7 +21,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
   const owned = t && t.owner === me && !t.hist
   switch (op) {
     case 'save': {
-      check(!id || (owned && ['草稿', '待托管'].includes(t!.status)), '不可改写已托管任务或他人任务')
+      check(!id || (owned && t!.status === '草稿'), '仅可编辑自己的草稿，已授权请先撤销')
       check(
         Number.isSafeInteger(d.amount) &&
           d.amount > 0 &&
@@ -58,6 +58,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       }
       const task: Task = {
         id: id || 'YD-' + ++s.serial,
+        version: (t?.version ?? (t ? 1 : 0)) + 1,
         owner: me,
         created: s.now,
         status: '草稿',

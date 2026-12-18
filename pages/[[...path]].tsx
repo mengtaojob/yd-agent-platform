@@ -23,14 +23,15 @@ export default function Home() {
     [busy, lock] = useState(false),
     [offline, fail] = useState(false)
   const timer = useRef<any>(null),
-    pending = useRef(false)
+    pending = useRef(false),
+    epoch = useRef(0)
   function toast(m: string) {
     notify(m)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => notify(''), 3600)
   }
   function show(title: string, content: ReactNode, confirm?: () => void) {
-    open({ title, content, confirm })
+    open({ title, content, confirm, user: s?.me, generation: s?.generation })
   }
   function go(url: string) {
     open(undefined)
@@ -42,9 +43,10 @@ export default function Home() {
   async function act(op: string, data: Row = {}, url?: string) {
     if (pending.current) return
     pending.current = true
+    epoch.current++
     lock(true)
     try {
-      const result = await send(op, data)
+      const result = await send(op, data, s)
       set(result.state)
       if (result.message) toast(result.message)
       if (url || result.url) go(url || result.url)
@@ -70,8 +72,9 @@ export default function Home() {
       if (!alive || loading || pending.current) return
       loading = true
       try {
+        const version = epoch.current
         const x = await send('state', {})
-        if (alive && !pending.current) {
+        if (alive && !pending.current && version === epoch.current) {
           set((prev) =>
             !prev || x.state.rev >= prev.rev || prev.scene !== x.state.scene || prev.me !== x.state.me
               ? x.state
@@ -93,6 +96,11 @@ export default function Home() {
       removeEventListener('popstate', back)
     }
   }, [])
+  useEffect(() => {
+    open((current) =>
+      current?.user === s?.me && current?.generation === s?.generation ? current : undefined,
+    )
+  }, [s?.me, s?.generation])
   if (!s)
     return (
       <main>
@@ -148,11 +156,13 @@ export default function Home() {
       <main className="stack">
         {s.confirming && <div className="info">本机链交易等待确认，完成后自动更新</div>}
         {offline && <div className="well warn">与本机服务断开，正在恢复…</div>}
-        <div key={path + s.me + s.scene} className="stack">
+        <div key={path + s.me + s.generation} className="stack">
           {!area ? <Market /> : area === 'tasks' ? <Tasks /> : <Extras />}
         </div>
       </main>
-      {modal && <Dialog data={modal} close={() => open(undefined)} />}{' '}
+      {modal && modal.user === s.me && modal?.generation === s.generation && (
+        <Dialog data={modal} close={() => open(undefined)} />
+      )}{' '}
       {(msg || busy) && (
         <div role="status" className="toast">
           {busy ? '处理中，请稍候…' : msg}
@@ -161,18 +171,34 @@ export default function Home() {
     </C.Provider>
   )
 }
-async function send(op: string, data: Row): Promise<Row> {
-  const response = await fetch(
-    '/api/' + op,
-    op === 'state'
-      ? { cache: 'no-store' }
-      : {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-          body: JSON.stringify(data),
+async function send(op: string, data: Row, state?: State): Promise<Row> {
+  const task = state?.tasks.find((t) => t.id === data.id)
+  const body = task
+    ? { ...data, expectedVersion: op === 'save' ? (data.version ?? 1) : (task.version ?? 1) }
+    : data
+  const init: RequestInit = state
+    ? {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': crypto.randomUUID(),
+          'x-yd-context': state.me + '/' + state.generation,
         },
-  )
-  const x = await response.json()
-  if (!response.ok) throw Error(x.message)
-  return x
+        body: JSON.stringify(body),
+      }
+    : { cache: 'no-store' }
+  // 仅传输失败时用原键重试，避免丢响应导致第二次购买。
+  async function request() {
+    const response = await fetch('/api/' + op, init)
+    const x = await response.json()
+    if (!response.ok) throw Error(x.message || '请求未完成')
+    return x
+  }
+  try {
+    return await request()
+  } catch (error) {
+    if (!state || !(error instanceof TypeError)) throw error
+    await new Promise((ok) => setTimeout(ok, 350))
+    return request()
+  }
 }
