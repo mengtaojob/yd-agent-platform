@@ -213,6 +213,11 @@ export function snapshot(s: State, me: string, disconnected = false): State {
         ? c
         : { ...c, proofs: ['案件材料仅当事双方和本案仲裁员可见'] },
     ),
+    pendingReviews: ops
+      ? s.agents
+          .filter((a) => a.status === '待人工复核')
+          .map(({ id, name, v, rounds, cat, tags }) => ({ id, name, v, rounds, cat, tags }))
+      : [],
     jobs: ops ? s.jobs.map(({ q, prompt, ...job }) => job) : [],
     audit: ops ? s.audit : [],
     runs: s.runs.filter(mine),
@@ -233,6 +238,7 @@ export function snapshot(s: State, me: string, disconnected = false): State {
               endpoint: undefined,
               archive: undefined,
               rounds: undefined,
+              review: undefined,
               sample: undefined,
               input: undefined,
               output: undefined,

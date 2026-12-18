@@ -127,12 +127,19 @@ export function finish(s: State, j: Row, out: Row, error = '') {
       input: j.prompt,
       ms,
       output: JSON.stringify(out.output || {}).slice(0, 220),
+      preview: !error ? out.output?.url : undefined,
       pass: !error,
       error,
     })
     if (j.i < 3) enqueue(s, '评测', { id: a.id, v: a.v, i: j.i + 1 })
     else {
-      a.status = a.rounds.every((r: Row) => r.pass) ? '待上架' : '评测失败'
+      a.status =
+        a.rounds.length === 3 && a.rounds.every((r: Row) => r.pass && r.v === a.v)
+          ? a.manual
+            ? '待人工复核'
+            : '待上架'
+          : '评测失败'
+      note(s, a.owner, '任务', a.name + ' 评测结束 · ' + a.status, '/agents/' + a.id + '/evaluation')
       if (a.publish && a.status === '待上架') economy(s, a.owner, 'publish', { id: a.id })
     }
   } else if (j.type === '调用' && a) {

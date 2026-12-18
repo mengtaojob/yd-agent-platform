@@ -2,6 +2,53 @@ import { useState } from 'react'
 import { graph, type Row } from '../../packages/domain/model'
 import { WorkLinks } from './Extras'
 import { Link, useUI, Badge } from './ui'
+function Review({ a }: { a: Row }) {
+  const { act, show, busy } = useUI()
+  const [reason, setReason] = useState('')
+  return (
+    <section className="card">
+      <h2>
+        入驻人工复核 · {a.name} v{a.v}
+      </h2>
+      <p>
+        {a.cat} · {a.tags.join(' / ')}
+      </p>
+      {a.rounds.map((r: Row) => (
+        <div key={r.no} className="well">
+          <b>
+            第 {r.no} 轮 · {r.ms} ms
+          </b>
+          <p>{r.input}</p>
+          <code>{r.output}</code>
+          {r.preview && <img className="full" alt="评测交付样例" src={r.preview} />}
+        </div>
+      ))}
+      <label>
+        复核意见
+        <input maxLength={280} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="row">
+        {[true, false].map((pass) => {
+          const label = pass ? '复核通过' : '退回修改'
+          return (
+            <button
+              type="button"
+              key={label}
+              disabled={busy || !reason.trim()}
+              onClick={() =>
+                show(label, a.name + ' · ' + reason, () =>
+                  act('moderate', { id: a.id, v: a.v, reason, pass }),
+                )
+              }
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
 function Health() {
   const { s } = useUI()
   const attempts = s.jobs.filter((j) => ['执行', '延迟重试'].includes(j.type) && j.ms != null)
@@ -57,6 +104,9 @@ export function Flow() {
         <h1>运营监控与死信补偿</h1>
         <WorkLinks />
         <Health />
+        {s.pendingReviews?.map((a: Row) => (
+          <Review a={a} key={a.id + '-' + a.v} />
+        ))}
         <div className="grid">
           {['等待', '执行中', '成功', '死信', '待重试', '已补偿'].map((k) => (
             <div key={k} className="card">

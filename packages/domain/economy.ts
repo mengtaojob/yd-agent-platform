@@ -114,6 +114,8 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       return result
     }
     check((a.rounds?.length === 3 && a.rounds.every((r: Row) => r.pass)) || !a.endpoint, '需三轮通过')
+    check(!a.manual || (a.review?.pass && a.review.v === a.v), '需独立人工复核通过')
+    a.firstListed ??= a.endpoint ? s.now : a.born
     a.status = '已上架'
     a.last = s.now
     if (a.endpoint)

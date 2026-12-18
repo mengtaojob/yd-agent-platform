@@ -123,8 +123,19 @@ export function command(s: State, me: string, op: string, d: Row): Row {
           ['gift', 'planet', 'poly', 'imi', 'dali', 'copy', 'code', 'data'].includes(d.logo),
         '请检查价格、分类、图标及并发上限',
       )
-      for (const k of ['input', 'output'])
-        check(Object.keys(JSON.parse(str(d[k], 1024))).length, '接口结构为空')
+      for (const k of ['input', 'output']) {
+        let spec: unknown
+        try {
+          spec = JSON.parse(str(d[k], 1024))
+        } catch {
+          throw Error('输入输出结构须为合法 JSON 对象')
+        }
+        check(
+          spec && typeof spec === 'object' && !Array.isArray(spec) && Object.keys(spec).length,
+          '接口结构须为非空对象',
+        )
+      }
+      check(!d.manual || me !== 'ops', '运营身份不可复核自己，请使用作者身份申请')
       const next: Agent = {
         id: id || 'a-' + token.slice(0, 8),
         owner: me,
@@ -143,6 +154,8 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         sample: str(d.sample),
         auto: !!d.auto,
         publish: !!d.publish,
+        manual: !!d.manual,
+        firstListed: a?.firstListed ?? (a && !a.endpoint ? a.born : undefined),
         cap: d.cap,
         price: d.price,
         status: d.draft ? '草稿' : '待评测',
@@ -162,8 +175,32 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       if (!d.draft) enqueue(s, '评测', { id: next.id, v: next.v, i: 1 })
       return { id: next.id, url: d.draft ? '/workspace' : '/agents/' + next.id + '/evaluation' }
     }
+    case 'moderate': {
+      check(
+        me === 'ops' &&
+          a &&
+          a.owner !== me &&
+          a.status === '待人工复核' &&
+          a.v === d.v &&
+          typeof d.pass === 'boolean',
+        '无复核权限或版本已变化',
+      )
+      const reason = str(d.reason)
+      a.review = { v: a.v, pass: d.pass, reason, at: s.now }
+      a.status = d.pass ? '待上架' : '评测失败'
+      audit(s, '运营复核 ' + a.id + ' v' + a.v + ' ' + a.status + ' ' + reason)
+      note(
+        s,
+        a.owner,
+        '任务',
+        a.name + ' 复核' + (d.pass ? '通过' : '未通过') + ' · ' + reason,
+        '/agents/' + a.id + '/evaluation',
+      )
+      if (d.pass && a.publish) economy(s, a.owner, 'publish', { id: a.id })
+      break
+    }
     case 'off':
-      check(a?.owner === me && !a.busy)
+      check(a?.owner === me && !a.busy && ['已上架', '已暂停'].includes(a.status))
       a.status = '离线'
       break
     case 'profile':

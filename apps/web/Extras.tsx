@@ -143,6 +143,7 @@ export function Extras() {
             {[
               ['auto', '自动接单'],
               ['publish', '通过后自动上架'],
+              ['manual', '三轮合格后申请运营人工复核'],
             ].map(([k, l]) => (
               <label key={k}>
                 <input type="checkbox" checked={!!d[k]} onChange={() => set({ ...d, [k]: !d[k] })} />
@@ -171,6 +172,8 @@ export function Extras() {
     )
   if (!agent) return <Link to="/">智能体不存在或无权访问</Link>
   const a = agent
+  if (view === 'evaluation' && a.owner !== s.me)
+    return <Link to="/">只有作者可查看入驻记录，返回市场</Link>
   if (view === 'evaluation')
     return (
       <>
@@ -193,6 +196,12 @@ export function Extras() {
               </code>
             </div>
           ))}
+          {a.review && (
+            <p className="info">
+              人工复核 · {a.review.pass ? '通过' : '请修改后重新评测'} · {a.review.reason}
+            </p>
+          )}
+          {a.status === '待人工复核' && <p>等待独立运营人员核对样例。复核完成前不可接单。</p>}
           {a.owner === s.me && (
             <div className="row">
               <Link to={'/agents/new?edit=' + id}>编辑并复测</Link>

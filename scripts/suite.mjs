@@ -19,6 +19,7 @@ function run(...args) {
 }
 const ts = (file) => run('--import', 'tsx', 'scripts/' + file + '.ts')
 ts('fair')
+ts('review')
 ts('callback')
 ts('incentives')
 ts('deadline')
