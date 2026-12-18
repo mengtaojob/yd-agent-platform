@@ -17,6 +17,7 @@ import { useUI, Link, Field, SearchBox, Tabs, Badge, useFilters } from './ui'
 import { Sphere } from './Sphere'
 function Editor({ task }: { task?: Task }) {
   const { act, s, toast, busy } = useUI(),
+    [loading, reading] = useState(false),
     [d, set] = useState<Row>(
       task
         ? {
@@ -31,6 +32,8 @@ function Editor({ task }: { task?: Task }) {
     <Field {...{ data: d, set, k, label, type, options, wide }} />
   )
   const submit = (draft = false) => {
+    if (loading) return toast('请等待附件读取完成')
+    if (!/^\d+(\.\d{1,6})?$/.test(String(d.amount))) return toast('金额最多支持六位小数')
     const amount = Math.round(+d.amount * U)
     if (
       !tags(d.tags).length ||
@@ -73,20 +76,35 @@ function Editor({ task }: { task?: Task }) {
               参考附件 · PNG / JPEG / PDF，最多 256 KB
               <input
                 type="file"
+                disabled={loading}
                 accept=".png,.jpg,.jpeg,.pdf"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
+                  e.target.value = ''
                   if (!file) return
                   if (file.size > 262144) {
                     e.target.value = ''
                     return toast('附件过大')
                   }
                   const r = new FileReader()
-                  r.onload = () => set({ ...d, file: r.result })
+                  reading(true)
+                  r.onload = () => set((prev: Row) => ({ ...prev, file: r.result }))
+                  r.onerror = () => toast('附件读取失败，请重选')
+                  r.onloadend = () => reading(false)
                   r.readAsDataURL(file)
                 }}
               />
             </label>
+            {d.file && (
+              <div className="row">
+                <a href={d.file} download="attachment">
+                  已选附件 · 下载核对
+                </a>
+                <button type="button" disabled={loading} onClick={() => set({ ...d, file: undefined })}>
+                  移除附件
+                </button>
+              </div>
+            )}
           </div>
           <h2>悬赏与派单</h2>
           <div className="row">
@@ -102,6 +120,14 @@ function Editor({ task }: { task?: Task }) {
             ))}
           </div>
           <div className="fields">
+            <label>
+              支付方式
+              <input readOnly value="单笔托管，验收后放款" />
+            </label>
+            <label>
+              结算币
+              <input readOnly value="MockUSDC · 本机测试币" />
+            </label>
             {f('amount', '总悬赏金额 · MockUSDC', 'number')}
             {f('fault', '执行场景', 'text', [
               '首次超时',
@@ -149,7 +175,10 @@ function Editor({ task }: { task?: Task }) {
           <button type="button" onClick={() => submit(true)}>
             保存草稿
           </button>
-          <button type="button" onClick={() => set({ ...taskForm(s.now), id: task?.id })}>
+          <button
+            type="button"
+            onClick={() => set({ ...taskForm(s.now), id: task?.id, version: task?.version })}
+          >
             恢复标准示例
           </button>
           <button
@@ -158,6 +187,7 @@ function Editor({ task }: { task?: Task }) {
               set({
                 ...taskForm(s.now),
                 id: task?.id,
+                version: task?.version,
                 title: '品牌图标设计',
                 tags: 'image, design',
                 amount: '30',
@@ -176,10 +206,20 @@ function Editor({ task }: { task?: Task }) {
     </>
   )
 }
+function Overview({ t }: { t: Task }) {
+  const delivered = t.slots.filter((x) => x.hidden || x.url || x.text).length
+  return (
+    <small>
+      预算 {money(t.amount)} USDC · 参与 {t.used?.length ?? t.slots.length} 位 · 有效交稿 {delivered}/
+      {t.seats} · 席位交付率 {t.slots.length ? Math.round((100 * delivered) / t.seats) + '%' : '暂无'} ·
+      重试 {t.slots.reduce((n, x) => n + x.try - 1, 0)} 次
+    </small>
+  )
+}
 function Hall() {
   const { s, show, path } = useUI(),
     init = { q: '', cat: '全部分类', status: '全部', mine: path.includes('mine=1'), sort: '最新发布' }
-  const [f, set] = useFilters('hall' + path + s.me + s.scene, init)
+  const [f, set] = useFilters('hall' + path + s.me + s.scene + s.generation, init)
   const all = s.tasks.filter(
     (t) =>
       (f.mine ? t.owner === s.me : t.public) &&
@@ -227,6 +267,15 @@ function Hall() {
             清空筛选
           </button>
         </div>
+        <small>
+          当前筛选共 {list.length} 条 · 开放{' '}
+          {list.filter((t) => ['开放', '已托管', '等待候选'].includes(t.status)).length} · 执行中{' '}
+          {list.filter((t) => ['匹配中', '执行中', '等待交稿'].includes(t.status)).length} · 已完成{' '}
+          {list.filter((t) => t.status === '已完成').length} · 失败或退款{' '}
+          {list.filter((t) => ['已退款', '异常待处理', '执行失败'].includes(t.status)).length} · 争议中{' '}
+          {list.filter((t) => t.caseId && !t.receipt).length}
+        </small>
+        <small>统计按当前列表计算，状态按钮显示切换后可见的数量。争议按未结案统计。</small>
         <div className="tags">
           {['全部', ...new Set(all.map((t) => t.status))].map((x) => (
             <button
@@ -265,6 +314,7 @@ function Hall() {
                   show(
                     t.title,
                     <div className="stack">
+                      <Overview t={t} />
                       <p>{t.desc}</p>
                       <p>
                         {t.skills} · {t.spec}
@@ -311,7 +361,7 @@ export function Tasks() {
     amount = money(t.amount) + ' USDC',
     by = (id: string) => s.agents.find((a) => a.id === id)!,
     valid = t.slots.filter((x) => x.url || x.text || x.hidden),
-    chosen = t.winner || choice,
+    chosen = t.receipt ? t.winner : choice,
     agent = by(chosen),
     winner = valid.find((x) => x.id === chosen),
     progress = valid.length + '/' + t.seats
@@ -333,6 +383,17 @@ export function Tasks() {
   const summary = (
     <div className="stack tight">
       <h3>{t.title}</h3>
+      <Overview t={t} />
+      {t.range && (
+        <small>
+          预算区间 {t.min}–{t.max} MockUSDC · 最终总额 {amount}
+        </small>
+      )}
+      {t.file && (
+        <a href={t.file} download="attachment">
+          下载需求附件
+        </a>
+      )}
       <p>{t.desc}</p>
       <p>
         {t.spec} · {t.skills}
@@ -348,7 +409,7 @@ export function Tasks() {
         ({ seat, slot: x }) => (
           <div className={'between well ' + (x && t.winner === x.id ? 'gold' : '')} key={seat}>
             <span className="num">席位 {seat}</span>
-            <b>{x ? by(x.id).name : '等待分配'}</b>
+            <b>{x ? x.name || by(x.id).name : '等待分配'}</b>
             <span>{x && t.winner === x.id ? '→ 唯一入选 · ' + amount : x?.status || '等待'}</span>
           </div>
         ),
@@ -390,7 +451,7 @@ export function Tasks() {
     x.hidden ? (
       <>
         <h3>
-          {by(x.id).name} · @{names[by(x.id).owner]}
+          {x.name || by(x.id).name} · @{names[by(x.id).owner]}
         </h3>
         <p>交付已记录，作者尚未公开作品。</p>
       </>
@@ -400,17 +461,20 @@ export function Tasks() {
           <button
             type="button"
             className="art"
-            onClick={() => show(by(x.id).name, <img className="full" src={x.url} alt="交付原图" />)}
+            onClick={() =>
+              show(x.name || by(x.id).name, <img className="full" src={x.url} alt="交付原图" />)
+            }
           >
-            <img className="full" alt={by(x.id).name} src={x.url} />
+            <img className="full" alt={x.name || by(x.id).name} src={x.url} />
           </button>
         )}
         <h3>
-          {by(x.id).name} · @{names[by(x.id).owner]}
+          {x.name || by(x.id).name} · @{names[by(x.id).owner]}
         </h3>
         <p>{x.text || 'Stitch 预置样例 · 1920×1080 PNG'}</p>
         <div className="row">
           <small>
+            {x.at && '分配于 ' + bj(x.at) + ' · '}
             {x.ms} ms · 重试 {x.try - 1} 次
           </small>
           <a href={x.url || 'data:text/plain;charset=utf-8,' + encodeURIComponent(x.text)} download>
@@ -683,7 +747,7 @@ export function Tasks() {
             {t.slots.map((x) => (
               <div key={x.id} className="stack tight line">
                 <div className="between">
-                  <b>{by(x.id).name}</b>
+                  <b>{x.name || by(x.id).name}</b>
                   <Badge text={x.status} />
                 </div>
                 <progress max={100} value={x.progress ?? (x.url ? 100 : 0)} />
@@ -748,7 +812,7 @@ export function Tasks() {
           </div>
           <div className="card between" style={{ flexDirection: 'row' }}>
             <b>
-              {agent ? agent.name : '尚未选择'} · {amount}
+              {agent ? winner?.name || agent.name : '尚未选择'} · {amount}
             </b>
             {can ? (
               <div className="row">
@@ -766,7 +830,7 @@ export function Tasks() {
                     show(
                       '确认验收并结算',
                       '向 ' +
-                        agent.name +
+                        (winner?.name || agent.name) +
                         ' 作者 @' +
                         names[agent.owner] +
                         ' 支付 ' +
@@ -884,7 +948,7 @@ export function Tasks() {
                 <option value="">选择被争议作品</option>
                 {valid.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {by(x.id).name} · @{names[by(x.id).owner]}
+                    {x.name || by(x.id).name} · @{names[by(x.id).owner]}
                   </option>
                 ))}
               </select>

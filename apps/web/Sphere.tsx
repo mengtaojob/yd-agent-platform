@@ -18,7 +18,7 @@ export function Sphere({ task }: { task: Task }) {
     reset = useRef(() => {})
   const nodes: Row[] = task.slots.map((x) => ({
     ...x,
-    name: s.agents.find((a) => a.id === x.id)?.name,
+    name: x.name || s.agents.find((a) => a.id === x.id)?.name,
     color: colors[task.winner === x.id ? '最终入选' : x.status] || colors.等待,
   }))
   const sig = JSON.stringify(nodes)

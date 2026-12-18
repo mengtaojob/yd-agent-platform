@@ -26,7 +26,16 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         Number.isSafeInteger(d.amount) &&
           d.amount > 0 &&
           d.amount <= 1000000 * U &&
-          (!d.range || (+d.min > 0 && d.min * U <= d.amount && d.amount <= d.max * U)),
+          (!d.range ||
+            ([d.min, d.max].every(
+              (n) =>
+                ['string', 'number'].includes(typeof n) &&
+                /^\d+(\.\d{1,6})?$/.test(String(n)) &&
+                +n > 0 &&
+                +n <= 1000000,
+            ) &&
+              Math.round(d.min * U) <= d.amount &&
+              d.amount <= Math.round(d.max * U))),
         '预算无效',
       )
       check(
@@ -34,6 +43,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
           Array.isArray(d.tags) &&
           d.tags.length &&
           d.tags.length < 20 &&
+          d.tags.every((v: unknown) => typeof v === 'string') &&
           cats.includes(d.cat) &&
           Number.isSafeInteger(d.deadline) &&
           d.deadline > s.now &&
@@ -41,7 +51,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         '请检查席位、分类、标签或截止时间',
       )
       const required = tags(str(d.tags.join(',')))
-      check(required.length)
+      check(required.length && required.length < 20)
       if (d.file) {
         check(
           typeof d.file === 'string' &&
@@ -50,9 +60,16 @@ export function command(s: State, me: string, op: string, d: Row): Row {
           '附件类型或大小无效',
         )
         const bytes = Buffer.from(d.file.split(',')[1], 'base64')
+        const magic: Record<string, string> = {
+          'image/png': '89504e470d0a1a0a',
+          'image/jpeg': 'ffd8ff',
+          'application/pdf': '255044462d',
+        }
+        const prefix = magic[d.file.slice(5, d.file.indexOf(';'))]
         check(
           bytes.length <= 262144 &&
-            ['89504e47', 'ffd8ff', '25504446'].some((x) => bytes.toString('hex', 0, 4).startsWith(x)),
+            bytes.toString('base64') === d.file.split(',')[1] &&
+            bytes.toString('hex', 0, 8).startsWith(prefix),
           '附件格式无效',
         )
       }
@@ -74,8 +91,8 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         auto: !!d.auto,
         deadline: d.deadline,
         range: !!d.range,
-        min: +d.min || 0,
-        max: +d.max || 0,
+        min: d.range ? +d.min : 0,
+        max: d.range ? +d.max : 0,
         strategy: !!d.strategy,
         fault: str(d.fault, 20),
         file: d.file || undefined,

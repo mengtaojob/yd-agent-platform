@@ -30,3 +30,27 @@ assert.equal(JSON.parse(one('SELECT payload FROM journal WHERE seq=3')!.payload)
 upgradeArchive()
 assert.deepEqual(read('快照'), result)
 console.log('PASS §3.1 六条公共任务、历史时间与回执、快照升级幂等且保留新增业务')
+const { command } = await import('../packages/domain/actions')
+const body = {
+  ...cat,
+  id: undefined,
+  range: true,
+  min: '40',
+  max: '50.000000',
+  file: 'data:application/pdf;base64,JVBERi0xLjQK',
+}
+for (const bad of [
+  { min: 0 },
+  { max: 'Infinity' },
+  { min: 51 },
+  { max: 49 },
+  { file: body.file.replace('application/pdf', 'image/png') },
+])
+  assert.throws(() => command(s, 'mint', 'save', { ...body, ...bad }))
+const { id } = command(s, 'mint', 'save', body)
+const task = s.tasks[0]
+assert.equal(task.amount, cat.amount)
+assert.equal(task.file, body.file)
+command(s, 'mint', 'save', { ...body, id, file: undefined })
+assert.equal(s.tasks[0].file, undefined)
+console.log('PASS §3.3 区间预算、附件类型与内容匹配、草稿移除附件')
