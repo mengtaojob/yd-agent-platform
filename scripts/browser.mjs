@@ -52,7 +52,15 @@ try {
   const active = (await state()).tasks[0]
   await p.context().setOffline(true)
   await p.getByText(/与本机服务断开/).waitFor()
+  const resume = p.waitForResponse(
+    (r) => r.ok() && r.url().endsWith('/api/state') && !!r.request().headers()['x-yd-events'],
+  )
   await p.context().setOffline(false)
+  const delta = (await (await resume).json()).state.tasks.find((x) => x.id === active.id)
+  assert(delta.eventCursor)
+  const from = Number(delta.eventCursor.split('/')[3])
+  assert(from > 0 && delta.events.every((e, i) => e.seq === from + i + 1))
+  console.log('PASS T25 浏览器重连从第', from, '条事件后续传')
   await p.getByText(/与本机服务断开/).waitFor({ state: 'hidden' })
   for (let i = errors.length - 1; i >= 0; i--)
     if (errors[i].includes('ERR_INTERNET_DISCONNECTED')) errors.splice(i, 1)

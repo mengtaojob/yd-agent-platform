@@ -1,3 +1,4 @@
+import { cursor, restoreEvents } from '../packages/domain/events'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Head from 'next/head'
 import { Bell } from 'lucide-react'
@@ -24,7 +25,8 @@ export default function Home() {
     [offline, fail] = useState(false)
   const timer = useRef<any>(null),
     pending = useRef(false),
-    epoch = useRef(0)
+    epoch = useRef(0),
+    lastState = useRef<State | undefined>(undefined)
   function toast(m: string) {
     notify(m)
     clearTimeout(timer.current)
@@ -47,6 +49,7 @@ export default function Home() {
     lock(true)
     try {
       const result = await send(op, data, s)
+      lastState.current = result.state
       set(result.state)
       if (result.message) toast(result.message)
       if (url || result.url) go(url || result.url)
@@ -73,13 +76,20 @@ export default function Home() {
       loading = true
       try {
         const version = epoch.current
-        const x = await send('state', {})
+        const previous = lastState.current
+        const active = /^\/tasks\/([^/]+)/.exec(location.pathname)?.[1] || ''
+        let x = await send('state', {}, undefined, cursor(previous, active))
+        if (!restoreEvents(x.state, previous)) x = await send('state', {})
         if (alive && !pending.current && version === epoch.current) {
-          set((prev) =>
-            !prev || x.state.rev >= prev.rev || prev.scene !== x.state.scene || prev.me !== x.state.me
-              ? x.state
-              : prev,
-          )
+          if (
+            !previous ||
+            x.state.rev >= previous.rev ||
+            previous.generation !== x.state.generation ||
+            previous.me !== x.state.me
+          ) {
+            lastState.current = x.state
+            set(x.state)
+          }
           fail(false)
         }
       } catch {
@@ -171,7 +181,7 @@ export default function Home() {
     </C.Provider>
   )
 }
-async function send(op: string, data: Row, state?: State): Promise<Row> {
+async function send(op: string, data: Row, state?: State, after = ''): Promise<Row> {
   const task = state?.tasks.find((t) => t.id === data.id)
   const body = task
     ? { ...data, expectedVersion: op === 'save' ? (data.version ?? 1) : (task.version ?? 1) }
@@ -186,7 +196,7 @@ async function send(op: string, data: Row, state?: State): Promise<Row> {
         },
         body: JSON.stringify(body),
       }
-    : { cache: 'no-store' }
+    : { cache: 'no-store', headers: after ? { 'x-yd-events': after } : {} }
   // 仅传输失败时用原键重试，避免丢响应导致第二次购买。
   async function request() {
     const response = await fetch('/api/' + op, init)

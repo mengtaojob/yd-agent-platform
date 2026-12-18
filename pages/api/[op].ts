@@ -1,3 +1,4 @@
+import { trimEvents } from '../../packages/domain/events'
 import { servicePort } from '../../packages/agent-sdk/ports.mjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { randomUUID, createHash } from 'node:crypto'
@@ -143,6 +144,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       )
       state.online = one('SELECT count(*) n FROM workers WHERE at>?', Date.now() - 5000)?.n
     }
+    if (op === 'state') trimEvents(state, req.headers['x-yd-events'])
     state.confirming = blocked(scene)
     res.json({ ...result, state })
   } catch (e: any) {
