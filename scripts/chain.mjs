@@ -11,7 +11,7 @@ import {
 } from 'viem'
 import { foundry } from 'viem/chains'
 import { initial } from '../packages/domain/core.ts'
-import { tx, read, save, one, sql } from '../packages/storage/db.ts'
+import { tx, save, one, sql } from '../packages/storage/db.ts'
 import assert from 'node:assert/strict'
 export const client = createPublicClient({
   chain: foundry,
@@ -239,8 +239,13 @@ export async function sync(crash = false) {
 }
 export async function reconcile() {
   await guard()
+  const row = one('SELECT body FROM scenes WHERE scene=?', scene)
+  assert(
+    existsSync(file) && row,
+    '缺少本机链部署或业务数据，请核对原部署和数据库。首次使用请先 npm run deploy',
+  )
   const { admin, accounts, nexus, yd, usd, vault } = deployment(),
-    s = tx(() => read(scene))
+    s = JSON.parse(row.body)
   assert.equal(Number(await query(yd, 'totalSupply')), 1000000)
   assert.equal(Number(await query(yd, 'balanceOf', admin)), s.reserve)
   for (const u of s.users)
