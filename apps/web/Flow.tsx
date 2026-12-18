@@ -2,6 +2,44 @@ import { useState } from 'react'
 import { graph, type Row } from '../../packages/domain/model'
 import { WorkLinks } from './Extras'
 import { Link, useUI, Badge } from './ui'
+function Health() {
+  const { s } = useUI()
+  const attempts = s.jobs.filter((j) => ['执行', '延迟重试'].includes(j.type) && j.ms != null)
+  const matched = s.tasks.filter((t) => !t.hist && t.rank.length)
+  const staffed = matched.filter((t) => t.rank.filter((x) => x.result === '获派').length === t.seats)
+  return (
+    <section className="card">
+      <h2>服务与执行质量</h2>
+      <div className="row">
+        <b>在线 Worker {s.online}</b>
+        {(s.services || []).map((x: Row) => (
+          <Badge key={x.port} text={x.port + ' · ' + (x.online ? '在线' : '离线')} />
+        ))}
+      </div>
+      <p>
+        首次派满率{' '}
+        {matched.length ? ((100 * staffed.length) / matched.length).toFixed(1) + '%' : '暂无样本'} ·{' '}
+        {staffed.length} / {matched.length} 单 　平均尝试耗时{' '}
+        {attempts.length
+          ? Math.round(attempts.reduce((n, j) => n + j.ms, 0) / attempts.length) + ' ms'
+          : '暂无样本'}{' '}
+        · 失败尝试 {attempts.filter((j) => j.error).length} 次
+      </p>
+      <p>
+        业务重试 {s.jobs.filter((j) => j.type === '延迟重试').length} 次 · 重复投递{' '}
+        {s.jobs.reduce((n, j) => n + Math.max(j.delivery - 1, 0), 0)} 次 · 候补重排{' '}
+        {matched.reduce((n, t) => n + (t.replacements?.length || 0), 0)} 次
+      </p>
+      {matched
+        .filter((t) => t.replacements?.length)
+        .map((t) => (
+          <Link key={t.id} to={'/tasks/' + t.id + '/recovery'}>
+            {t.id} · 查看恢复记录
+          </Link>
+        ))}
+    </section>
+  )
+}
 export function Flow() {
   const { s, u, path, id, view, act, show } = useUI(),
     [nodes, update] = useState<Row[]>(u.graph || graph()),
@@ -18,6 +56,7 @@ export function Flow() {
       <>
         <h1>运营监控与死信补偿</h1>
         <WorkLinks />
+        <Health />
         <div className="grid">
           {['等待', '执行中', '成功', '死信', '待重试', '已补偿'].map((k) => (
             <div key={k} className="card">
@@ -27,7 +66,7 @@ export function Flow() {
           ))}
         </div>
         <div className="card">
-          <p>在线 Worker {s.online} · 业务重试与投递重试分别计数</p>
+          <h2>消息与补偿记录</h2>
           <input placeholder="补偿原因" onChange={(e) => explain(e.target.value)} />
           {[...s.jobs]
             .reverse()
@@ -37,11 +76,12 @@ export function Flow() {
                 <code>{j.key}</code>
                 <Badge text={j.status} />
                 <span>
-                  投递 {j.delivery} · {j.error}
+                  投递 {j.delivery} · {j.worker} · {j.error}
                 </span>
                 {j.status === '死信' && (
                   <button
                     type="button"
+                    disabled={!reason.trim()}
                     onClick={() =>
                       show('确认补偿', j.key + ' · ' + reason, () =>
                         act('compensate', { key: j.key, reason }),

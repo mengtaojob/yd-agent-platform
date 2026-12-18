@@ -168,6 +168,9 @@ for (const fault of ['重试耗尽', '丢失确认', '投递失败', '无候选'
 }
 await who('ops')
 s = (await api()).state
+assert.equal(s.online, 2)
+assert.equal(s.services.filter((x: { online: boolean }) => x.online).length, 5)
+console.log('PASS AF 两个 Worker 心跳及五个 Agent 端点健康探测')
 const dead = s.jobs.find((j) => j.status === '死信')!
 assert(s.jobs.some((j) => j.delivery === 4))
 await api('compensate', { key: dead.key, reason: '核对投递' })
