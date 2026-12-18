@@ -1,6 +1,6 @@
 import { baseline, labels, type Policy } from '../../packages/domain/policy'
 import { useState } from 'react'
-import { graph, type Row } from '../../packages/domain/model'
+import { bj, graph, type Row } from '../../packages/domain/model'
 import { WorkLinks } from './Extras'
 import { Link, useUI, Badge } from './ui'
 function Review({ a }: { a: Row }) {
@@ -133,8 +133,8 @@ export function Flow() {
   const { s, u, path, id, view, act, show } = useUI(),
     [nodes, update] = useState<Row[]>(u.graph || graph()),
     [idx, focus] = useState(0),
-    [fault, toggle] = useState(true),
-    [q, set] = useState('社区宣传短片'),
+    [fault, toggle] = useState(u.graphFault ?? true),
+    [q, set] = useState(u.graphTitle || '社区宣传短片'),
     [reason, explain] = useState('')
   const node = nodes[idx],
     edit = (patch: Row) => update(nodes.map((n, i) => (i === idx ? { ...n, ...patch } : n)))
@@ -223,12 +223,17 @@ export function Flow() {
               </div>
               <progress max={100} value={n.status === '成功' ? 100 : n.status === '运行中' ? 50 : 0} />
               <small>
-                {n.start && new Date(n.start).toISOString()} · {n.ms || 0} ms
+                {n.start && bj(n.start) + ' 北京时间'} · {n.ms || 0} ms
               </small>
               <code>
                 {n.input} → {n.output || n.error}
               </code>
               {n.trace && <small>{n.trace}</small>}
+              {n.url && (
+                <a href={n.url} download={r.title + '.mp4'}>
+                  下载短片
+                </a>
+              )}
               {n.url && (
                 <video controls className="full" src={n.url}>
                   <track
@@ -276,7 +281,7 @@ export function Flow() {
           type="button"
           onClick={() => {
             focus(0)
-            update(graph(q === '需求整理'))
+            update(graph(nodes.some((n) => ['需求分析', '文案', '审核'].includes(n.name))))
           }}
         >
           修复模板
@@ -351,7 +356,7 @@ export function Flow() {
             ))}
           </fieldset>
           <div className="row">
-            <button type="button" onClick={() => act('draftFlow', { nodes, q })}>
+            <button type="button" onClick={() => act('draftFlow', { nodes, q, fault })}>
               保存草稿
             </button>
             <button type="button" onClick={() => act('validate', { nodes, q })}>

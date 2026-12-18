@@ -56,6 +56,17 @@ try {
   await p.getByText('暂停接单').waitFor()
   const evaluation = new URL(p.url()).pathname
   await visit('/workflows')
+  const title = p.getByLabel('工作流标题')
+  const fault = p.getByLabel('演练配音失败')
+  await title.fill('周日社区短片')
+  await fault.uncheck()
+  const saved = p.waitForResponse((r) => r.url().endsWith('/api/draftFlow') && r.ok())
+  await click('保存草稿')
+  await saved
+  await visit('/workflows')
+  assert.equal(await title.inputValue(), '周日社区短片')
+  assert.equal(await fault.isChecked(), false)
+  await fault.check()
   await click('构造环路')
   const invalid = p.waitForResponse((r) => r.url().endsWith('/api/validate') && r.status() === 409)
   await click('校验')
@@ -70,6 +81,29 @@ try {
   await click('启动工作流')
   await click('重试此节点')
   await p.waitForSelector('video', { timeout: 40000 })
+  await p.waitForFunction(() => {
+    const v = document.querySelector('video')
+    return v && v.readyState >= 2 && v.videoWidth > 0 && v.duration > 1
+  })
+  const media = await p.locator('video').evaluate(async (v) => {
+    v.muted = true
+    await v.play()
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    v.pause()
+    return {
+      at: v.currentTime,
+      subtitles: v.textTracks[0]?.cues?.length,
+      audio: v.webkitAudioDecodedByteCount,
+    }
+  })
+  assert(media.at > 0 && media.subtitles >= 2 && media.audio > 0, JSON.stringify(media))
+  await p
+    .getByText(/A2A 1.0/)
+    .first()
+    .waitFor()
+  await p.getByText('合成 · 尝试 1').waitFor()
+  await p.getByText('配音 · 尝试 2').waitFor()
+  console.log('PASS T13 T20 草稿刷新、A2A、重试分支、短片播放、音频解码和字幕')
   const run = new URL(p.url()).pathname
   await snap('run')
   await visit('/tasks/new')

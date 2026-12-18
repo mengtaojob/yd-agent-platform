@@ -69,17 +69,30 @@ export function flowAction(s: State, me: string, op: string, d: Row) {
     check(Array.isArray(d.nodes) && d.nodes.length <= 15)
     const nodes = d.nodes.map((n: Row) => ({
       uid: randomUUID(),
-      name: str(n.name),
+      name: str(n?.name),
       deps: n.deps,
       x: +n.x,
       y: +n.y,
       try: 0,
       status: '等待',
     }))
+    // 允许保存编辑中的环路，但画布只能引用现有节点。
+    const names = new Set([...graph(), ...graph(true)].map((x) => x.name))
+    check(
+      nodes.length &&
+        nodes.every(
+          (n: Row) =>
+            names.has(n.name) &&
+            [n.x, n.y].every((p) => Number.isFinite(p) && p >= 0 && p <= 100) &&
+            Array.isArray(n.deps) &&
+            new Set(n.deps).size === n.deps.length &&
+            n.deps.every((j: number) => Number.isInteger(j) && j >= 0 && j < nodes.length),
+        ),
+      '节点类型、坐标或依赖无效',
+    )
     if (op === 'draftFlow') {
-      check(
-        nodes.length && nodes.every((n: Row) => Array.isArray(n.deps) && n.deps.every(Number.isInteger)),
-      )
+      u.graphTitle = title
+      u.graphFault = !!d.fault
       u.graph = nodes
       return { message: '草稿已保存' }
     }
