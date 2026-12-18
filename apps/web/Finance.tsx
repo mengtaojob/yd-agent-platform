@@ -44,7 +44,7 @@ export function Finance() {
               </div>
             </div>
             <b className="num">
-              {r.to === s.me ? '+' : '−'}
+              {r.to === s.me ? '+' : r.from === s.me ? '−' : '托管转出 '}
               {r.coin === 'YD' ? r.n : money(r.n)} {r.coin}
             </b>
             <button
@@ -66,7 +66,16 @@ export function Finance() {
                     {t && (
                       <>
                         <p>
-                          净支出 {t.owner === s.me && t.status === '已完成' ? money(t.amount) : 0} USDC
+                          {t.owner === s.me ? (
+                            <>
+                              本金净支出 {t.status === '已完成' ? money(t.amount) : 0} USDC · 仍托管{' '}
+                              {t.lockId && !t.receipt ? money(t.amount) : 0} USDC
+                            </>
+                          ) : (
+                            <>
+                              本笔收入 {r.coin === 'YD' ? r.n : money(r.n)} {r.coin}
+                            </>
+                          )}
                         </p>
                         <Link to={dest(t)}>任务进度与回执</Link>
                         <Link to={'/tasks/' + t.id + '/strategy'}>托管明细</Link>
@@ -87,6 +96,7 @@ export function Finance() {
     return (
       <>
         <h1>资金账单</h1>
+        <p>正负号表示可用余额变化。「托管转出」从已锁定的本金支付，不再扣减可用余额。</p>
         {links}
         <SearchBox value={q} set={input} placeholder="搜索任务号、凭证、类型" />
         <Tabs
