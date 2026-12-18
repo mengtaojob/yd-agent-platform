@@ -6,6 +6,7 @@
     "dev": "node scripts/start.mjs --dev",
     "build": "next build --webpack",
     "check": "tsc --noEmit",
+    "check:coverage": "node scripts/traceability.mjs",
     "lint": "biome lint apps packages scripts pages",
     "start": "node scripts/start.mjs",
     "demo": "npm run build && npm start",
