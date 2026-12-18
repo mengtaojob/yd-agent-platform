@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { money, bj, names, dest } from '../../packages/domain/model'
+import { type Row, money, bj, names, dest } from '../../packages/domain/model'
 import { Link, useUI, SearchBox, Tabs, Badge } from './ui'
 export function Finance() {
   const { s, u, act, show, path, id, view } = useUI(),
@@ -158,7 +158,10 @@ export function Finance() {
   }
   if (id === 'cases') {
     const c = s.cases.find((x) => x.id === view)
-    if (!c) return <Link to="/dao">找不到案件</Link>
+    if (!c) return <Link to="/dao">找不到案件，返回治理</Link>
+    const task = s.tasks.find((t) => t.id === c.task)
+    const target = task?.slots.find((x) => x.id === c.choice)
+    const editable = !c.hist && ['待补交', '复验中', '投票中'].includes(c.status) && s.now < c.until
     return (
       <>
         <h1>争议仲裁 · {c.id}</h1>
@@ -180,25 +183,57 @@ export function Finance() {
           )}
         </div>
         <p>
-          已缴 5 YD · 涉案 {money(c.amount)} USDC · 投票截止 {bj(c.until)} · 快照 50 YD，5 人中任一选项满
-          3 票生效
+          已缴 5 YD · 涉案 {money(c.amount)} USDC ·{' '}
+          {['待补交', '复验中'].includes(c.status) ? '补交及复验截止' : '本轮截止'} {bj(c.until)} · 快照
+          50 YD，5 人中任一选项满 3 票生效
         </p>
+        {c.status === '升级处理' && (
+          <p className="info">本案未形成有效裁决，保留冻结等待人工处理。运营无权直接放款。</p>
+        )}
+        {c.transactions?.length > 0 && (
+          <details className="card">
+            <summary>链上案件记录 · {c.transactions.length} 笔</summary>
+            {c.transactions.map((tx: Row) => (
+              <p key={tx.hash}>
+                <a className="link" href={'/api/tx?hash=' + tx.hash} target="_blank" rel="noreferrer">
+                  {
+                    { open: '缴费开案', vote: '投票', recheck: '复验', settle: '执行裁决' }[
+                      tx.op as 'open' | 'vote' | 'recheck' | 'settle'
+                    ]
+                  }{' '}
+                  · 区块 {tx.block} · {tx.hash.slice(0, 14)}…
+                </a>
+              </p>
+            ))}
+          </details>
+        )}
         <div className="pair">
           <section className="card">
             <h2>原任务要求与双方主张</h2>
-            <p>{c.spec}</p>
+            <p>
+              {c.task} · {c.spec}
+            </p>
+            {target?.url && (
+              <a className="link" href={target.url} target="_blank" rel="noreferrer">
+                核对争议交付 · 预置 PNG
+              </a>
+            )}
+            {target?.text && <blockquote>{target.text}</blockquote>}
+            {c.hist && <p>历史源文件清单 · PNG、SVG（可编辑性有争议）</p>}
             {c.proofs.map((x: string, i: number) => (
               <p key={x + String(i)} className="well">
                 {x}
               </p>
             ))}
             <p>被争议作者 @{names[c.author]}</p>
-            <textarea
-              placeholder="说明理由或补充证据"
-              value={q}
-              onChange={(e) => input(e.target.value)}
-            />
-            {[c.owner, c.author].includes(s.me) && !c.hist && (
+            {editable && [c.owner, c.author, ...c.jury].includes(s.me) && (
+              <textarea
+                placeholder="说明理由或补充证据"
+                value={q}
+                onChange={(e) => input(e.target.value)}
+              />
+            )}
+            {[c.owner, c.author].includes(s.me) && editable && (
               <button type="button" onClick={() => act('proof', { id: view, q })}>
                 追加举证
               </button>
@@ -206,14 +241,26 @@ export function Finance() {
           </section>
           <section className="card">
             <h2>仲裁投票 · 第 {c.round} 轮</h2>
+            {c.history?.slice(0, c.round - 1).map((v: Row, i: number) => (
+              <p key={String(i + 1)}>
+                第 {i + 1} 轮 · 退款 / 放款 / 补交{' '}
+                {[0, 1, 2].map((k) => Object.values(v).filter((x) => x === k).length).join(' / ')}
+              </p>
+            ))}
             <p>{c.jury.map((x: string) => names[x]).join(' / ')}</p>
             {['退款给发布者', '放款给作者', '要求补交'].map((v, i) => (
               <div className="between" key={v}>
-                <b>{Object.values(c.votes).filter((x) => x === i).length} 票</b>
+                <b>
+                  {Object.values(c.votes).filter((x) => x === i).length} 票 ·{' '}
+                  {Math.round(
+                    (100 * Object.values(c.votes).filter((x) => x === i).length) / (c.jury.length || 1),
+                  )}
+                  %
+                </b>
                 <button
                   type="button"
                   disabled={
-                    c.hist || !c.jury.includes(s.me) || c.votes[s.me] != null || c.status !== '投票中'
+                    !editable || !c.jury.includes(s.me) || c.votes[s.me] != null || c.status !== '投票中'
                   }
                   onClick={() =>
                     show('确认裁决票', v + ' · 有效票结案后可领取 1 YD', () =>
@@ -232,14 +279,23 @@ export function Finance() {
                   ? '独立成员 · 每轮仅可投一次'
                   : '当事人须回避或不在快照内'}
             </p>
-            {c.status === '待补交' && c.author === s.me && (
+            {editable && c.status === '待补交' && c.author === s.me && (
               <button type="button" onClick={() => act('revise', { id: view, q })}>
                 提交修订成果
               </button>
             )}
-            {c.status === '复验中' && c.owner === s.me && (
+            {editable && c.status === '复验中' && c.owner === s.me && (
               <div className="row">
-                <button type="button" onClick={() => act('recheck', { id: view, pass: true })}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    show(
+                      '确认复验通过',
+                      '将结束申诉，向 @' + names[c.author] + ' 支付 ' + money(c.amount) + ' MockUSDC',
+                      () => act('recheck', { id: view, pass: true }),
+                    )
+                  }
+                >
                   复验通过并放款
                 </button>
                 <button type="button" onClick={() => act('recheck', { id: view, pass: false })}>

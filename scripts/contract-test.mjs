@@ -89,7 +89,12 @@ await assert.rejects(write(accounts.j1, nexus, 'vote', [key(), hash(id), 1]))
 await assert.rejects(write(accounts.low, nexus, 'vote', [key(), hash(id), 0]))
 await write(accounts.low, yd, 'transfer', [accounts.j1, 55])
 for (const who of ['j2', 'j3']) await apply('judge', { id: dispute.id, i: 0 }, who)
+// 此时链仍处于 Return，不能先发出要求 Closed 的奖励指令。
+await assert.rejects(apply('claim', { key: '仲裁 ' + dispute.id + ' j1' }, 'j1'))
+assert(!blocked(scene))
 await settle(id, true)
+assert.equal(tx(() => read(scene)).cases[0].transactions.length, 5)
+console.log('PASS 裁决与执行间隙禁止领取，不生成无法确认的奖励意图')
 await apply('claim', { key: '仲裁 ' + dispute.id + ' j1' }, 'j1')
 await reconcile()
 console.log(

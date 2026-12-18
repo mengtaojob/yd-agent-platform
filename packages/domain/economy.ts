@@ -175,13 +175,17 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       check(me === c.author && c.status === '待补交' && s.now < c.until)
       c.proofs.push('修订 · ' + str(d.q))
       c.status = '复验中'
+      note(s, c.owner, '治理', c.id + ' 已补交，请复验', '/dao/cases/' + id)
       return result
     }
     if (op === 'recheck' || op === '_reopen') {
-      check(me === c.owner && (op === '_reopen' || c.status === '复验中'))
+      check(
+        me === c.owner &&
+          (op === '_reopen' ||
+            (c.status === '复验中' && s.now < c.until && typeof d.pass === 'boolean')),
+      )
       if (d.pass) {
         c.status = '支持作者'
-        closeCase(s, c)
         payLater(s, t, c.choice)
       } else {
         c.history.push(c.votes)
@@ -211,10 +215,10 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
         event(s, t, '限时补交，不重复收费', '待补交')
         c.until = s.now + 24 * 36e5
       } else {
-        closeCase(s, c)
         payLater(s, t, d.i === 1 ? c.choice : undefined)
       }
-      note(s, c.owner, '治理', c.id + ' ' + c.status, '/dao/cases/' + id)
+      for (const user of [c.owner, c.author])
+        note(s, user, '治理', c.id + ' ' + c.status, '/dao/cases/' + id)
     }
     return result
   }
@@ -255,6 +259,9 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     }
     case 'yield':
       check(t.strategy && t.status === '待验收' && !t.injected)
+      if (s.mode === 'EVM') {
+        check(s.tasks.filter((x) => x.injected).length < 100, '预注资储备已用完，仍可正常结算')
+      }
       t.injected = U
       intent(s, 'inject', { id })
       event(s, t, '预注资模拟收益 1 USDC')
@@ -310,6 +317,16 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
           ),
         ],
       })
+      // 仅在产生终态本金流水时发放仲裁资格。链模式会等 Closed 事件确认后一起可见。
+      if (t.caseId) {
+        const dispute = s.cases.find((c) => c.id === t!.caseId)!
+        closeCase(s, dispute)
+        dispute.executed = s.now
+        for (const who of new Set(
+          dispute.history.flatMap((votes: Row) => Object.keys(votes)) as string[],
+        ))
+          note(s, who, '治理', dispute.id + ' 已执行，可领取 1 YD', '/wallet/rewards')
+      }
       t.winner = refund ? null : t.payment
       status(s, t, refund ? '取消' : '待领取')
       event(s, t, refund ? '全额退款' : '唯一放款 @' + get(s, author).name, refund ? '已退款' : '已完成')
@@ -343,6 +360,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
         spec: t.spec,
         amount: t.amount,
         jury,
+        opened: s.now,
         proofs,
         status: jury.length === 5 ? '投票中' : '升级处理',
         round: 1,

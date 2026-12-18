@@ -198,6 +198,11 @@ export async function sync(crash = false) {
     const t = s.tasks.find((t) => t.id === move.id)
     if (move.op === 'lock') t.lockId = hash
     if (move.op === 'settle') t.receipt = hash
+    if (t?.caseId && ['open', 'vote', 'recheck', 'settle'].includes(move.op)) {
+      const c = s.cases.find((c) => c.id === t.caseId)
+      c.transactions ??= []
+      c.transactions.push({ hash, op: move.op, block: Number(receipt.blockNumber) })
+    }
     const applied = receipt.logs
       .filter((log) => log.address.toLowerCase() === nexus.address.toLowerCase())
       .map((log) => decodeEventLog({ abi: nexus.abi, ...log }))
