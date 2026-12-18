@@ -99,6 +99,11 @@ for (let count = 1; count <= 3; count++) {
   }
   t = await wait(id, '已完成')
   assert.equal(t.winner, choice)
+  const review = { id, stars: 4, satisfaction: '满意', reason: '符合要求' }
+  await other.api('feedback', review, 403)
+  await api('feedback', review)
+  await api('feedback', review, 403)
+  assert.equal((await wait(id, '已完成')).review.agent, choice)
   await api('dispute', { id, choice, reason: 'x', proof: 'y' }, 403)
   s = (await api()).state
   const payouts = s.ledger.filter((r) => r.id === id && r.kind === '放款')

@@ -83,6 +83,13 @@ try {
   }
   console.log(mode, t.id, t.winner, t.receipt)
   assert.equal(t.winner, t.slots[1].id)
+  await p.getByLabel('交付评分').selectOption('4')
+  await p.getByLabel('满意度').selectOption('满意')
+  await p.getByPlaceholder('评价交付体验').fill('画面符合要求')
+  await click('提交评价')
+  await p.getByText('4 星 · 满意 · 画面符合要求', { exact: true }).waitFor()
+  assert.equal((await state()).tasks[0].review.agent, t.winner)
+  console.log('PASS §3.3 入选席位、评分、满意度与文字评价一致')
   await click('前往账单核对')
   await p.getByRole('searchbox').fill(t.id)
   await p.getByText('托管转出 50 USDC', { exact: true }).waitFor()

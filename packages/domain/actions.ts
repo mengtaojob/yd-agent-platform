@@ -319,10 +319,24 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         ? u.guests.filter((x: string) => x !== d.to)
         : [...u.guests, d.to]
       break
-    case 'feedback':
+    case 'feedback': {
       check(owned && t?.status === '已完成' && !t.feedback && [1, 2, 3, 4, 5].includes(+d.stars))
-      t.feedback = d.stars + ' 星 · ' + str(d.reason)
+      const target = s.agents.find((x) => x.id === t.winner)
+      const satisfaction =
+        d.satisfaction ?? (+d.stars >= 4 ? '满意' : +d.stars === 3 ? '一般' : '不满意')
+      check(target && ['满意', '一般', '不满意'].includes(satisfaction), '请选择满意度')
+      t.feedback = d.stars + ' 星 · ' + satisfaction + ' · ' + str(d.reason)
+      t.review = { stars: +d.stars, satisfaction, at: s.now, agent: t.winner }
+      event(s, t, '已完成交付评价')
+      note(
+        s,
+        target.owner,
+        '任务',
+        id + ' 收到交付评价 · ' + d.stars + ' 星',
+        '/tasks/' + id + '/receipt',
+      )
       break
+    }
     case 'clock':
       if (d.step) {
         check(Number.isSafeInteger(d.step) && d.step > 0 && d.step <= 366 * 864e5)

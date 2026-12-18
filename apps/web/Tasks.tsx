@@ -348,6 +348,7 @@ export function Tasks() {
     [reason, setReason] = useState(''),
     [proof, evidence] = useState(''),
     [stars, rate] = useState('5'),
+    [satisfaction, satisfy] = useState('满意'),
     [filter, select] = useState('全部')
   if (!id) return <Hall />
   if (id === 'new') return <Editor />
@@ -869,19 +870,33 @@ export function Tasks() {
             <Link to="/bills">前往账单核对</Link>
             {own && winner && !t.feedback && (
               <>
-                <select value={stars} onChange={(e) => rate(e.target.value)}>
+                <h3>交付评价 · 仅提交一次</h3>
+                <select aria-label="交付评分" value={stars} onChange={(e) => rate(e.target.value)}>
                   {[5, 4, 3, 2, 1].map((i) => (
                     <option key={i} value={i}>
                       {i} 星
                     </option>
                   ))}
                 </select>
+                <label>
+                  满意度
+                  <select value={satisfaction} onChange={(e) => satisfy(e.target.value)}>
+                    {['满意', '一般', '不满意'].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
                 <textarea
+                  maxLength={280}
                   placeholder="评价交付体验"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />
-                <button type="button" onClick={() => act('feedback', { id, stars, reason })}>
+                <button
+                  type="button"
+                  disabled={busy || !reason.trim()}
+                  onClick={() => act('feedback', { id, stars, reason, satisfaction })}
+                >
                   提交评价
                 </button>
               </>

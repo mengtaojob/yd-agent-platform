@@ -202,6 +202,10 @@ export function snapshot(s: State, me: string, disconnected = false): State {
         rank: filterRank(t.rank),
         previousRanks: t.previousRanks?.map((r: Row) => ({ ...r, rows: filterRank(r.rows) })),
         replacements: t.replacements?.map(filterRank),
+        feedback:
+          t.owner === me || s.agents.find((a) => a.id === t.winner)?.owner === me
+            ? t.feedback
+            : undefined,
         file: t.owner === me ? t.file : undefined,
         slots: t.slots.map((x) => {
           const allowed =
