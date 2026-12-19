@@ -4,6 +4,12 @@
 
 [最新逐项复核](docs/16-逐项复核与修复.md) · [五分钟演示](docs/13-现场演示流程.md) · [实测报告](docs/12-测试与验收报告.md) · [答辩稿](docs/14-项目答辩与技术亮点.md) · [需求与实现对照](docs/15-开发进度与待办事项.md)
 
+## 漫画架构全景图
+
+[查看高清长图](docs/atlas/yd-nexus.png) · [单页 PDF](docs/atlas/yd-nexus.pdf) · [绘图源码](scripts/atlas.mjs)
+
+从 50 MockUSDC 悬赏出发，沿箭头查看竞稿、服务调用、仲裁与多智能体协作。安装依赖和 Chrome 后，运行 `node scripts/atlas.mjs` 重新出图。
+
 ## 启动
 
 推荐使用已验证的 macOS arm64、Node.js 22.23.5、npm 10 和 Google Chrome。首次安装需要联网。短片依赖 macOS 自带的 say。项目依赖已包含 ffmpeg、Anvil、solc 和 SQLite 接口。无需配置真实钱包、付费模型或外部数据库。
