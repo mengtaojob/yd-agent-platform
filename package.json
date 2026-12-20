@@ -24,7 +24,8 @@
     "compile": "YD_MODE=EVM node --import tsx scripts/chain.mjs compile",
     "test": "npm run check && npm run lint && YD_TEST_BUILD=yes npm run build && YD_TEST_BUILD=yes node scripts/suite.mjs",
     "replay": "YD_MODE=EVM node --import tsx scripts/replay.mjs",
-    "test:replay": "YD_MODE=EVM node --import tsx scripts/replay-test.mjs"
+    "test:replay": "YD_MODE=EVM node --import tsx scripts/replay-test.mjs",
+    "dev:drama": "YD_DRAMA=yes node scripts/start.mjs --dev"
   },
   "dependencies": {
     "@a2a-js/sdk": "^1.3.0",

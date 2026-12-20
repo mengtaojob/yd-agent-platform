@@ -5,8 +5,9 @@ import { U, cats, tags, type State, type Task, type Row, type Agent } from './mo
 import { economy } from './economy'
 import { flowAction } from './workflow'
 export const endpoint = (url: string) => {
+  if (url === 'http://127.0.0.1:4717/run') return 4717
   const m = /^http:\/\/127\.0\.0\.1:(471[1-5])\/(run|broken|empty|irrelevant)$/.exec(url)
-  check(m, '仅允许受控本机端点 4711 至 4715')
+  check(m, '仅允许受控本机端点 4711 至 4715 或短剧 4717/run')
   return +m[1]
 }
 export function command(s: State, me: string, op: string, d: Row): Row {
@@ -155,6 +156,11 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         )
       }
       check(!d.manual || me !== 'ops', '运营身份不可复核自己，请使用作者身份申请')
+      if (port === 4717)
+        check(
+          d.cat === '视频' && ts.includes('drama') && d.cap === 1 && d.mode === '异步',
+          '短剧服务需视频分类、drama 标签、异步模式与单并发',
+        )
       const next: Agent = {
         id: id || 'a-' + token.slice(0, 8),
         owner: me,

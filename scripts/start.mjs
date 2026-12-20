@@ -1,6 +1,7 @@
 import { servicePort } from '../packages/agent-sdk/ports.mjs'
 import { spawn, execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { resolve } from 'node:path'
+import { createHmac, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 const port = Number(process.env.PORT || 3000)
@@ -12,8 +13,27 @@ Object.assign(process.env, {
 })
 let procs = [],
   stopping = false
+const drama = process.env.YD_DRAMA === 'yes'
 function start(...args) {
-  const cp = spawn(process.execPath, args, { stdio: 'inherit' })
+  const special = args.includes('src/yd.ts')
+  const scope = process.env.YD_DB || (process.env.YD_MODE === 'EVM' ? 'evm' : 'sim')
+  const cp = spawn(process.execPath, args, {
+    stdio: 'inherit',
+    ...(special
+      ? {
+          cwd: resolve('../ai-drama-agent'),
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            TMPDIR: process.env.TMPDIR,
+            YD_TEST_BUILD: process.env.YD_TEST_BUILD,
+            YD_DRAMA_MEDIA: resolve('.local', 'drama-' + scope),
+            YD_DRAMA_JOBS: resolve('.local', 'drama-jobs-' + scope),
+            YD_DRAMA_KEY: createHmac('sha256', process.env.YD_SECRET).update('drama-v1').digest('hex'),
+          },
+        }
+      : {}),
+  })
   procs.push(cp)
   cp.on('exit', (code) => {
     procs = procs.filter((child) => child !== cp)
@@ -41,7 +61,10 @@ if (!services && process.env.YD_MODE === 'EVM') {
     stdio: 'inherit',
   })
 }
-for (const p of [...[4711, 4712, 4713, 4714, 4715].map(servicePort), ...(services ? [] : [port])])
+for (const p of [
+  ...[4711, 4712, 4713, 4714, 4715, ...(drama ? [4717] : [])].map(servicePort),
+  ...(services ? [] : [port]),
+])
   await new Promise((ok, no) => {
     const srv = net
       .createServer()
@@ -52,6 +75,7 @@ for (const p of [...[4711, 4712, 4713, 4714, 4715].map(servicePort), ...(service
 if (!services && process.env.YD_MODE !== 'EVM') {
   execFileSync(process.execPath, ['--import', 'tsx', 'packages/storage/db.ts'], { stdio: 'inherit' })
 }
+if (drama) start('--import', 'tsx', 'src/yd.ts')
 for (let i = 4711; i <= 4715; i++) start('--import', 'tsx', 'apps/demo-agents/service.ts', String(i))
 if (!services) {
   if (process.env.YD_MODE === 'EVM') start('--import', 'tsx', 'scripts/chain.mjs', 'index')

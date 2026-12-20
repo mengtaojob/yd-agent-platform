@@ -1,3 +1,4 @@
+import { dramaRequest } from './drama'
 import { servicePort } from './ports.mjs'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { check } from '../domain/core'
@@ -16,6 +17,12 @@ export function verify(x: Row, sig: string) {
 }
 export const sleep = (n: number) => new Promise((r) => setTimeout(r, n))
 export async function call(port: number, path: string, b: Row, timeout = 5000) {
+  if (port === 4717 && path === 'run') {
+    const out = await dramaRequest('run', { ...b, purpose: 'probe' })
+    correlate(b, out)
+    validate(out, b.input.prompt)
+    return out
+  }
   check(
     [4711, 4712, 4713, 4714, 4715].includes(port) &&
       ['run', 'broken', 'irrelevant', 'empty'].includes(path),

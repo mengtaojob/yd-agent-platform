@@ -130,17 +130,19 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
     if (user === 'ops') {
       // 健康探测在数据库锁外并行进行，只访问内置进程。
       state.services = await Promise.all(
-        [4711, 4712, 4713, 4714, 4715].map(async (port) => {
-          try {
-            const r = await fetch('http://127.0.0.1:' + servicePort(port) + '/health', {
-              redirect: 'error',
-              signal: AbortSignal.timeout(450),
-            })
-            return { port, online: r.ok && (await r.json()).port === port }
-          } catch {
-            return { port, online: false }
-          }
-        }),
+        [4711, 4712, 4713, 4714, 4715, ...(process.env.YD_DRAMA === 'yes' ? [4717] : [])].map(
+          async (port) => {
+            try {
+              const r = await fetch('http://127.0.0.1:' + servicePort(port) + '/health', {
+                redirect: 'error',
+                signal: AbortSignal.timeout(450),
+              })
+              return { port, online: r.ok && (await r.json()).port === port }
+            } catch {
+              return { port, online: false }
+            }
+          },
+        ),
       )
       state.online = one('SELECT count(*) n FROM workers WHERE at>?', Date.now() - 5000)?.n
     }
