@@ -62,7 +62,7 @@ assert(diagrams >= 8, '架构图不完整')
 for (const file of ['README.md', ...files]) {
   for (const href of rows(read(file), /\]\(([^)]+)\)/g)) {
     if (/^(https?:|#)/.test(href)) continue
-    assert(existsSync(resolve(dirname(file), href.split('#')[0])), file + ' 缺少本地引用 ' + href)
+    assert(existsSync(resolve(dirname(file), decodeURIComponent(href.split('#')[0]))), file + ' 缺少本地引用 ' + href)
   }
 }
 console.log('PASS 浏览器路径记录、离线与链测试日志、文档本地引用及', diagrams, '张图')
