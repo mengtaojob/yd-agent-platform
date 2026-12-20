@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getAddress, isAddress, type Address } from 'viem'
+import { getAddress, isAddress, stringToHex, type Address } from 'viem'
 import { foundry } from 'viem/chains'
 
 type Provider = {
@@ -12,11 +12,23 @@ function injectedWallet() {
   return (window as Window & { ethereum?: Provider }).ethereum
 }
 
+async function walletRequest(action: string, data?: object) {
+  const response = await fetch('/api/wallet/' + action, data && {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  const result = await response.json()
+  if (!response.ok) throw Error(result.message)
+  return result
+}
+
 export function ExternalWallet() {
   const [address, setAddress] = useState<Address>()
   const [chainId, setChainId] = useState<number>()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [session, setSession] = useState<Address>()
   const connection = useRef(0)
 
   const readWallet = useCallback(async (provider: Provider, accountsMethod = 'eth_accounts') => {
@@ -49,6 +61,16 @@ export function ExternalWallet() {
     }
   }, [readWallet])
 
+  useEffect(() => {
+    let live = true
+    void walletRequest('session').then(({ address }) => {
+      if (live) setSession(address ?? undefined)
+    }).catch(() => {
+      if (live) setNotice('无法读取钱包会话，请重试。')
+    })
+    return () => { live = false }
+  }, [])
+
   async function connect() {
     const provider = injectedWallet()
     if (!provider) {
@@ -66,6 +88,47 @@ export function ExternalWallet() {
     }
   }
 
+  async function signIn() {
+    const provider = injectedWallet()
+    if (!provider || !address || chainId !== foundry.id) return
+    const connectedAt = connection.current
+    setBusy(true)
+    setNotice('')
+    try {
+      const { message } = await walletRequest('challenge', { address, chainId })
+      if (connectedAt !== connection.current) throw Error('钱包账户或网络已切换，请重新登录。')
+      let signature: unknown
+      try {
+        signature = await provider.request({ method: 'personal_sign', params: [stringToHex(message), address] })
+      } catch {
+        throw Error('签名未完成，请在钱包中确认签名。')
+      }
+      if (connectedAt !== connection.current) throw Error('钱包账户或网络已切换，请重新登录。')
+      if (typeof signature !== 'string') throw Error('钱包未返回有效签名。')
+      const result = await walletRequest('login', { signature })
+      setSession(result.address)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : '钱包登录失败。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function signOut() {
+    setBusy(true)
+    setNotice('')
+    try {
+      await walletRequest('logout', {})
+      setSession(undefined)
+    } catch {
+      setNotice('退出钱包登录失败，请重试。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const signedIn = !!address && chainId === foundry.id && session === address
+
   return (
     <section className="card stack">
       <h2>外部钱包</h2>
@@ -73,10 +136,18 @@ export function ExternalWallet() {
       {address && (
         <p>{chainId === foundry.id ? '已连接本地网络 31337' : '请在钱包中切换到本地网络 31337。'}</p>
       )}
+      {signedIn && <p role="status">钱包已签名登录</p>}
+      {session && !signedIn && <p>当前连接和已登录的钱包会话不一致。</p>}
       <div className="row">
         <button type="button" onClick={connect} disabled={busy}>
           {address ? '重新连接外部钱包' : '连接外部钱包'}
         </button>
+        {address && !signedIn && (
+          <button type="button" onClick={signIn} disabled={busy || chainId !== foundry.id}>
+            签名登录
+          </button>
+        )}
+        {session && <button type="button" onClick={signOut} disabled={busy}>退出钱包登录</button>}
       </div>
       {notice && <p role="status">{notice}</p>}
     </section>
