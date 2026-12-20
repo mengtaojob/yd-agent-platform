@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Row, money, bj, names, dest } from '../../packages/domain/model'
 import { Link, useUI, SearchBox, Tabs, Badge } from './ui'
+import { ExternalWallet } from './ExternalWallet'
 export function Finance() {
   const { s, u, act, show, path, id, view } = useUI(),
     [hide, toggle] = useState(false),
@@ -401,6 +402,7 @@ export function Finance() {
         </div>
       </div>
       {links}
+      {!id && s.mode === 'EVM' && <ExternalWallet />}
       <p>
         {u.name} · {s.mode} · 本机测试账户 {s.disconnected ? '未连接' : s.address} · USDC 均为 MockUSDC
       </p>
