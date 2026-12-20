@@ -15,6 +15,9 @@ import { tx, save, read, blocked, one, sql } from '../packages/storage/db.ts'
 import { expireDispute } from '../packages/domain/economy.ts'
 import { anvilRpcUrl } from '../packages/storage/anvil.mjs'
 import assert from 'node:assert/strict'
+import { compile } from './compile-contracts.mjs'
+
+export { compile }
 export const client = createPublicClient({
   chain: foundry,
   transport: http(anvilRpcUrl, { retryCount: 0 }),
@@ -37,26 +40,6 @@ async function confirmElapsed(deadline, latest) {
 export async function guard() {
   assert.equal(await client.getChainId(), 31337, '网络不符')
   assert.match(await request('web3_clientVersion'), /anvil/i)
-}
-export function compile(solc) {
-  const source = readFileSync('contracts/Nexus.sol', 'utf8')
-  const output = JSON.parse(
-    solc.compile(
-      JSON.stringify({
-        language: 'Solidity',
-        sources: { 'Nexus.sol': { content: source } },
-        settings: {
-          optimizer: { enabled: true, runs: 200 },
-          evmVersion: 'cancun',
-          outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } },
-        },
-      }),
-      { import: (name) => ({ contents: readFileSync('node_modules/' + name, 'utf8') }) },
-    ),
-  )
-  if (output.errors?.some((e) => e.severity === 'error'))
-    throw Error(output.errors.map((e) => e.formattedMessage).join('\n'))
-  return output.contracts['Nexus.sol']
 }
 async function send(from, to, data) {
   const req = { from, to, data }
