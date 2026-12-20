@@ -4,7 +4,8 @@ import { check, audit, event, enqueue, note } from '../../packages/domain/core'
 import { dispatch } from '../../packages/domain/fair'
 import { schedule } from '../../packages/domain/workflow'
 import { economy } from '../../packages/domain/economy'
-import { call, validate } from '../../packages/agent-sdk/gateway'
+import { dramaRequest, validateMovie, assetPattern } from '../../packages/agent-sdk/drama'
+import { call, validate, correlate } from '../../packages/agent-sdk/gateway'
 import { base, type Row, type State, type Task } from '../../packages/domain/model'
 const leaseMS = 2500
 export function claim(worker: string) {
@@ -54,12 +55,12 @@ export function claim(worker: string) {
       n.status = '运行中'
       n.start = now
     }
-    if (t && slot && !slot.url && !slot.text && j.agent === slot.id) {
+    if (!j.remote && t && slot && !slot.url && !slot.text && j.agent === slot.id) {
       slot.status = '执行中'
       slot.progress = 35
       event(s, t, a?.name + ' 第 ' + j.try + ' 次执行 · 投递 ' + j.delivery)
     }
-    audit(s, worker + ' 领取 ' + j.key + ' 投递 ' + j.delivery)
+    if (!j.remote) audit(s, worker + ' 领取 ' + j.key + ' 投递 ' + j.delivery)
     save(s)
     return { scene: s.scene, j, a, t, n, run, s }
   })
@@ -76,13 +77,15 @@ function expire(s: State, t: Task) {
     !['已托管', '执行中', '等待交稿', '等待候选', '匹配中'].includes(t.status)
   )
     return false
-  for (const j of s.jobs) {
+  for (const j of [...s.jobs]) {
     if (
       j.id === t.id &&
       ['匹配', '执行', '延迟重试'].includes(j.type) &&
       ['执行中', '等待', '待重试'].includes(j.status)
     ) {
       j.status = '已失效'
+      if (j.trace && s.agents.some((a) => a.id === j.agent && a.port === 4717))
+        enqueue(s, '短剧取消', { id: 'cancel-' + j.trace, remoteTrace: j.trace })
       j.error = '已到截止时间'
       j.lease = 0
     }
@@ -147,8 +150,8 @@ export function finish(s: State, j: Row, out: Row, error = '') {
     h.pending = false
     if (a.busy === a.cap) a.last = s.now
     a.busy--
-    h.result = error || out.output.text || '预置样例已交付'
-    h.url = out.output?.url
+    h.result = error || out.output.text || (a.port === 4717 ? '30 秒动态分镜已交付' : '预置样例已交付')
+    h.url = error ? undefined : out.output?.url
     if (!error && !h.free) h.count--
   } else if (j.type === '协作') {
     const r = s.runs.find((x) => x.id === j.id)!,
@@ -219,6 +222,14 @@ function complete(scene: string, job: Row, fn: (s: State, j: Row) => void) {
     save(s)
   })
 }
+class RetryDrama extends Error {
+  constructor() {
+    super('短剧服务暂时离线，恢复原追踪号')
+  }
+}
+function enqueueCancel(scene: string, j: Row) {
+  complete(scene, j, (s) => enqueue(s, '短剧取消', { id: 'cancel-' + j.trace, remoteTrace: j.trace }))
+}
 export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
   const { scene, j, a, t, n, run } = work
   const heart = setInterval(
@@ -226,6 +237,12 @@ export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
     900,
   )
   try {
+    if (j.type === '短剧取消') {
+      await dramaRequest('cancel', { traceId: j.remoteTrace })
+      return complete(scene, j, (_, live) => {
+        live.status = '成功'
+      })
+    }
     if (['匹配', '结算', '补偿'].includes(j.type))
       return complete(scene, j, (s, j) => {
         j.status = '成功'
@@ -264,30 +281,89 @@ export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
         t.fault === '部分交付')
     const delay = Number(process.env.YD_DELAY || 1400)
     try {
-      out = await call(
-        n ? 4711 : a!.port,
-        a?.endpoint?.split('/').pop() || 'run',
-        {
+      if (!n && a?.port === 4717) {
+        const evalOnly = j.type === '评测'
+        const body = {
           taskId: j.id,
+          agentId: a.id,
+          slotId: j.i ?? 0,
           version: j.v,
-          slotId: j.i,
-          agentId: j.agent || a?.id,
           attempt: j.try || 1,
           traceId: j.trace,
-          input: { prompt },
-          context: { tags: t?.tags || a?.tags },
-          async: a?.mode === '异步' || (!!t && j.i === 1),
-          round: j.type === '评测' ? j.i : 0,
-          node: n?.name,
-          fail: run?.fault && j.try === 1,
-          delay: slow ? delay * 4 : t ? delay * (j.i + 1) : 160,
-        },
-        n ? 35000 : slow ? delay * 2.4 : Math.max(6000, delay * 4),
-      )
-      if (out.status === 'failed') throw Error(out.error)
-      if (!n) validate(out, prompt)
+          purpose: evalOnly ? 'evaluation' : t ? 'order' : 'hire',
+          input: { prompt, desc: t?.desc, spec: t?.spec },
+          context: { sceneRef: scene, tags: t?.tags || a.tags },
+        }
+        if (Date.now() - j.start > 20 * 60_000) {
+          enqueueCancel(scene, j)
+          throw Error('永久错误 · 短剧超时')
+        }
+        try {
+          out = j.remote
+            ? await dramaRequest('status', { traceId: j.trace })
+            : await dramaRequest('run', body)
+        } catch (err) {
+          if (!String(err).includes('永久') && j.delivery < 4) throw new RetryDrama()
+          throw err
+        }
+        correlate(body, out)
+        if (j.remote) check(j.remote === out.runId, '短剧作业引用不匹配')
+        if (out.status === 'accepted') {
+          check(!evalOnly && assetPattern.test(out.runId), '短剧受理格式错误')
+          return complete(scene, j, (s, live) => {
+            const task = s.tasks.find((x) => x.id === live.id)
+            if (task && expire(s, task)) return
+            const slot = task?.slots[live.i]
+            if (
+              task &&
+              (task.status !== '执行中' ||
+                slot?.id !== live.agent ||
+                slot?.try !== live.try ||
+                slot?.v !== live.v)
+            ) {
+              live.status = '已失效'
+              enqueue(s, '短剧取消', { id: 'cancel-' + j.trace, remoteTrace: j.trace })
+              return
+            }
+            live.remote = out.runId
+            live.delivery = 0
+            live.lease = 0
+            live.status = '等待'
+            live.polls = (live.polls || 0) + 1
+            live.due = Date.now() + Math.min(10000, 1500 * live.polls)
+            if (slot) slot.progress = out.stage === 'render' ? 80 : out.stage === 'writing' ? 50 : 35
+          })
+        }
+        if (out.status === 'failed') throw Error('短剧生成失败 · ' + out.error)
+        if (evalOnly) validate(out, prompt)
+        else validateMovie(out, prompt)
+      } else {
+        out = await call(
+          n ? 4711 : a!.port,
+          a?.endpoint?.split('/').pop() || 'run',
+          {
+            taskId: j.id,
+            version: j.v,
+            slotId: j.i,
+            agentId: j.agent || a?.id,
+            attempt: j.try || 1,
+            traceId: j.trace,
+            input: { prompt },
+            context: { tags: t?.tags || a?.tags },
+            async: a?.mode === '异步' || (!!t && j.i === 1),
+            round: j.type === '评测' ? j.i : 0,
+            node: n?.name,
+            fail: run?.fault && j.try === 1,
+            delay: slow ? delay * 4 : t ? delay * (j.i + 1) : 160,
+          },
+          n ? 35000 : slow ? delay * 2.4 : Math.max(6000, delay * 4),
+        )
+        if (out.status === 'failed') throw Error(out.error)
+        if (!n) validate(out, prompt)
+      }
       if (t?.fault === '全部失败') throw Error('永久错误')
     } catch (e: any) {
+      if (e instanceof RetryDrama) throw e
       error = e.name === 'TimeoutError' ? '超时' : e.message === 'fetch failed' ? '离线' : e.message
     }
     if (t?.fault === '丢失确认' && j.delivery === 1) return
