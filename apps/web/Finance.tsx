@@ -192,7 +192,17 @@ export function Finance() {
           50 YD，5 人中任一选项满 3 票生效
         </p>
         {c.status === '升级处理' && (
-          <p className="info">本案未形成有效裁决，保留冻结等待人工处理。运营无权直接放款。</p>
+          <div className="info">
+            <p>
+              {c.escalation?.reason || '本案未形成有效裁决'} · 本金继续冻结 ·{' '}
+              {c.escalation?.acknowledgedAt ? '运营已接手复核' : '等待运营接手'}
+            </p>
+            {s.me === 'ops' && !c.escalation?.acknowledgedAt && (
+              <button type="button" onClick={() => act('ackEscalation', { id: c.id })}>
+                接手复核
+              </button>
+            )}
+          </div>
         )}
         {c.transactions?.length > 0 && (
           <details className="card">

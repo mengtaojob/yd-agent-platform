@@ -99,6 +99,12 @@ function closeCase(s: State, c: Row) {
   const users = new Set<string>(c.history.flatMap((v: Row) => Object.keys(v)))
   for (const who of users) reward(s, who, '仲裁 ' + c.id + ' ' + who, 1, c.id + who, true)
 }
+export function escalateCase(s: State, c: Row, reason: string) {
+  c.status = '升级处理'
+  c.escalation = { reason, at: s.now }
+  for (const who of new Set([c.owner, c.author, 'ops']))
+    note(s, who, '治理', c.id + ' · ' + reason + '，本金继续冻结', '/dao/cases/' + c.id)
+}
 export function economy(s: State, me: string, op: string, d: Row): Row {
   let id = d.id,
     u = get(s, me),
@@ -108,6 +114,16 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
   const path = '/tasks/' + id + '/',
     token = randomUUID(),
     result = { message: '操作成功' }
+  if (op === 'ackEscalation') {
+    check(me === 'ops' && c?.status === '升级处理', '仅运营可接手已升级的案件')
+    c.escalation ??= { reason: c.jury.length < 5 ? '合格仲裁员不足' : '投票截止未达到三票' }
+    if (c.escalation.acknowledgedAt == null) {
+      c.escalation.acknowledgedAt = s.now
+      for (const who of new Set([c.owner, c.author]))
+        note(s, who, '治理', c.id + ' 已由运营接手复核', '/dao/cases/' + c.id)
+    }
+    return result
+  }
   if (op === 'promoteAgent') {
     check(a && a.owner === me && a.status === '已上架', '只能推广自己已上架的 Agent')
     check((a.promotedUntil ?? 0) <= s.now, '推广尚未到期')
@@ -386,6 +402,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
         until: s.now + 48 * 36e5,
       })
       transfer(s, id, me, 'dao', 5, '争议费', 'YD')
+      if (jury.length < 5) escalateCase(s, s.cases[0], '合格仲裁员不足')
       status(s, t, '冻结')
       event(s, t, '已缴 5 YD，冻结本金', '争议冻结')
       intent(s, 'open', {

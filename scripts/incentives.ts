@@ -3,7 +3,7 @@ import { initial } from '../packages/domain/core'
 import { command } from '../packages/domain/actions'
 import { agentForm, taskForm, base, U } from '../packages/domain/model'
 import { rank } from '../packages/domain/fair'
-import { economy } from '../packages/domain/economy'
+import { economy, escalateCase } from '../packages/domain/economy'
 const s = initial('从发布开始')
 // 本测试隔离奖励规则，三轮服务实际调用另见 integration.ts。
 function publish(name: string, id?: string) {
@@ -83,3 +83,16 @@ assert.equal(low.yd, lowBefore + 4)
 assert.equal(s.pool, poolBefore + 10)
 assert.equal(s.users.reduce((n, u) => n + u.yd, 0) + s.pool + s.dao + s.reserve, 1000000)
 console.log('PASS 推广扣费、回流、有效期、授权校验、整数转账及总量守恒')
+
+const dispute = { id: 'DIS-TEST', status: '投票中', owner: 'mint', author: 'clay', jury: [] }
+s.cases.push(dispute)
+const balances = s.users.map((u) => [u.yd, u.usdc])
+escalateCase(s, dispute, '投票截止未达到三票')
+assert.throws(() => command(s, 'mint', 'ackEscalation', { id: dispute.id }), /仅运营/)
+command(s, 'ops', 'ackEscalation', { id: dispute.id })
+const notifications = s.notes.length
+command(s, 'ops', 'ackEscalation', { id: dispute.id })
+assert.equal(s.notes.length, notifications)
+assert.equal(dispute.status, '升级处理')
+assert.deepEqual(s.users.map((u) => [u.yd, u.usdc]), balances)
+console.log('PASS 仲裁升级登记、运营接手权限、通知去重及余额不变')
