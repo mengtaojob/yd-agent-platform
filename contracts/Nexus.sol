@@ -132,6 +132,16 @@ contract Nexus is ReentrancyGuard,Pausable {
     function hire(bytes32 key,bytes32 id,address to,uint256 n) external nonReentrant whenNotPaused once(key){
         require(n>0&&msg.sender!=to);usd.safeTransferFrom(msg.sender,to,n);emit Applied(key,id,9,to,n,0);
     }
+    function promoteAgent(bytes32 key, bytes32 id) external nonReentrant whenNotPaused once(key) {
+        yd.safeTransferFrom(msg.sender, address(this), 10);
+        rewards += 10;
+        emit Applied(key, id, 11, msg.sender, 10, 0);
+    }
+    function sendYD(bytes32 key, bytes32 id, address to, uint256 amount) external nonReentrant whenNotPaused once(key) {
+        require(amount > 0 && to != msg.sender && to != address(this));
+        yd.safeTransferFrom(msg.sender, to, amount);
+        emit Applied(key, id, 12, to, amount, 0);
+    }
     function reward(bytes32 key,bytes32 source,address to,uint256 n,bytes32 dispute) external admin nonReentrant whenNotPaused once(key){
         require(!claimed[source]);claimed[source]=true;
         if(dispute!=bytes32(0)){

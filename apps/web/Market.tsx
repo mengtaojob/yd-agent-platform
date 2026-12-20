@@ -2,11 +2,12 @@ import { Grid2X2, List, Plus, ArrowRight } from 'lucide-react'
 import { media, U, cats, money, tags, names, type Agent } from '../../packages/domain/model'
 import { Link, SearchBox, Tabs, useFilters, useUI } from './ui'
 export function Market() {
-  const { s, show } = useUI(),
+  const { s, show, act } = useUI(),
     init = { q: '', cat: '全部', free: false, required: '', max: '', sort: '综合排序', list: false }
   const [f, set] = useFilters('market-v2:' + s.generation + ':' + s.me, init)
   const required = tags(f.required)
   const active = f.q || f.cat !== '全部' || f.free || required.length > 0 || f.max !== ''
+  const promoted = (a: Agent) => (a.promotedUntil ?? 0) > s.now
   const list = s.agents.filter(
     (a) =>
       a.status === '已上架' &&
@@ -17,7 +18,7 @@ export function Market() {
       tags(f.q).every((x) =>
         [a.name, a.desc, a.style, a.cat, names[a.owner], ...a.tags].join(' ').toLowerCase().includes(x),
       ) &&
-      (f.sort !== '综合排序' || !['pixel', 'render', 'bud'].includes(a.id) || active),
+      (f.sort !== '综合排序' || promoted(a) || !['pixel', 'render', 'bud'].includes(a.id) || active),
   )
   list.sort((a, b) =>
     f.sort === '热门'
@@ -26,7 +27,7 @@ export function Market() {
         ? a.price - b.price
         : f.sort === '评分优先'
           ? b.rating - a.rating
-          : 0,
+          : f.sort === '综合排序' ? Number(promoted(b)) - Number(promoted(a)) : 0,
   )
   const preview = (a: Agent) =>
     show(
@@ -172,6 +173,7 @@ export function Market() {
                 </div>
                 {a.sampleText && <div className="well">{a.sampleText}</div>}
                 <p>{a.desc}</p>
+                {promoted(a) && <span className="tag">付费推广</span>}
                 <small>
                   @{names[a.owner]} · {a.cat} · 评测通过 · 成功率{' '}
                   {a.total ? Math.round((100 * a.ok) / a.total) + '%' : '暂无'}
@@ -198,6 +200,18 @@ export function Market() {
                 <button type="button" className="mini" onClick={() => preview(a)}>
                   预览
                 </button>
+                {a.owner === s.me && !promoted(a) && (
+                  <button
+                    type="button"
+                    className="mini"
+                    disabled={s.disconnected}
+                    onClick={() => show('确认推广', '支付 10 YD，在市场综合排序中推广 24 小时。', () =>
+                      act('promoteAgent', { id: a.id }),
+                    )}
+                  >
+                    推广
+                  </button>
+                )}
                 <Link to={'/agents/' + a.id} cls={'btn mini ' + (!a.price ? 'primary' : '')}>
                   {a.price ? '查看详情' : '免费使用'}
                 </Link>

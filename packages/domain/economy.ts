@@ -108,6 +108,21 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
   const path = '/tasks/' + id + '/',
     token = randomUUID(),
     result = { message: '操作成功' }
+  if (op === 'promoteAgent') {
+    check(a && a.owner === me && a.status === '已上架', '只能推广自己已上架的 Agent')
+    check((a.promotedUntil ?? 0) <= s.now, '推广尚未到期')
+    transfer(s, token, me, 'pool', 10, 'Agent 推广', 'YD')
+    a.promotedUntil = s.now + 24 * 36e5
+    allocate(s)
+    intent(s, op, { id: token, user: me, n: 10 })
+    return result
+  }
+  if (op === 'sendYD') {
+    check(typeof d.to === 'string' && s.users.some((person) => person.id === d.to), '请选择收款账户')
+    transfer(s, token, me, d.to, d.amount, 'YD 转账', 'YD')
+    intent(s, op, { id: token, user: me, to: d.to, n: d.amount })
+    return result
+  }
   if (op === 'publish') {
     check(a && a.owner === me && ['待上架', '已暂停', '已上架', '离线'].includes(a.status))
     if (a.status === '已上架') {

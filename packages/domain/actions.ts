@@ -162,6 +162,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
           '短剧服务需视频分类、drama 标签、异步模式与单并发',
         )
       const next: Agent = {
+        promotedUntil: a?.promotedUntil,
         id: id || 'a-' + token.slice(0, 8),
         owner: me,
         name,

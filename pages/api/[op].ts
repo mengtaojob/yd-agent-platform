@@ -2,6 +2,7 @@ import { trimEvents } from '../../packages/domain/events'
 import { servicePort } from '../../packages/agent-sdk/ports.mjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { randomUUID, createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { db, one, sql, read, tx, blocked, chain, reset, save } from '../../packages/storage/db'
 import { check, get, snapshot } from '../../packages/domain/core'
 import { call } from '../../packages/agent-sdk/gateway'
@@ -61,6 +62,13 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
         return JSON.parse(prior.result)
       }
       check(!blocked(scene), '正在等待链上确认')
+      if (chain && ['promoteAgent', 'sendYD'].includes(op)) {
+        const { nexus } = JSON.parse(readFileSync('.local/deployment.json', 'utf8'))
+        check(
+          nexus.abi.some((item: Row) => item.type === 'function' && item.name === op),
+          '当前本机链合约版本不支持此操作，请使用独立的新部署',
+        )
+      }
       let result: Row = {}
       if (op === 'switch') {
         get(s, d.who)
@@ -81,6 +89,8 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
               'lock',
               'accept',
               'claim',
+              'promoteAgent',
+              'sendYD',
               'hire',
               'dispute',
               'judge',

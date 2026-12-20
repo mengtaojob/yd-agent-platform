@@ -6,7 +6,11 @@ export function Finance() {
     [hide, toggle] = useState(false),
     [q, input] = useState(''),
     [kind, select] = useState('全部'),
-    [simulate, sim] = useState(false)
+    [simulate, sim] = useState(false),
+    [recipient, setRecipient] = useState(''),
+    [ydAmount, setYdAmount] = useState('')
+  const amount = Number(ydAmount)
+  const payee = s.users.find((person) => person.id === recipient && person.id !== s.me)
   const mine = s.tasks.filter((t) => t.owner === s.me),
     held = mine.filter((t) => t.lockId && !t.receipt),
     frozen = held.filter((t) => t.caseId).reduce((a, t) => a + t.amount, 0),
@@ -324,6 +328,29 @@ export function Finance() {
               <b className="big num">{v} YD</b>
             </div>
           ))}
+        </div>
+        <div className="card stack">
+          <h2>YD 转账</h2>
+          <label>
+            收款账户
+            <select value={payee?.id ?? ''} onChange={(e) => setRecipient(e.target.value)}>
+              <option value="">选择演示账户</option>
+              {s.users.filter((person) => person.id !== s.me).map((person) => (
+                <option key={person.id} value={person.id}>{person.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            数量（YD）
+            <input type="number" min="1" max={u.yd} step="1" value={ydAmount}
+              onChange={(e) => setYdAmount(e.target.value)} />
+          </label>
+          <button type="button" disabled={s.disconnected || !payee || !Number.isSafeInteger(amount) || amount < 1 || amount > u.yd}
+            onClick={() => payee && show('确认转账', '向 ' + payee.name + ' 转账 ' + amount + ' YD', () =>
+              act('sendYD', { to: payee.id, amount }),
+            )}>
+            转账
+          </button>
         </div>
         <div className="card">
           <h2>激励资格与领取记录</h2>

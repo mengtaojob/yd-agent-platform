@@ -8,14 +8,18 @@ assert(one('SELECT 1 FROM scenes WHERE scene=?', scene) && !blocked(scene), '请
 const s = tx(() => read(scene))
 const accounts = new Map(Object.entries(deployment().accounts).map(([k, v]) => [v.toLowerCase(), k]))
 const keys = new Map(
-  [...s.tasks.map((t) => t.id), ...s.rewards.map((r) => r.key)].map((k) => [hash(k), k]),
+  [
+    ...s.tasks.map((t) => t.id),
+    ...s.rewards.map((r) => r.key),
+    ...s.ledger.filter((r) => ['Agent 推广', 'YD 转账'].includes(r.kind)).map((r) => r.id),
+  ].map((k) => [hash(k), k]),
 )
 const owners = new Map(),
   rows = [],
   paid = new Set()
 for (const log of await logs()) {
   const { kind, account, amount, extra } = log.args
-  if (![1, 4, 7, 8, 9, 10].includes(kind)) continue
+  if (![1, 4, 7, 8, 9, 10, 11, 12].includes(kind)) continue
   const who = accounts.get(account.toLowerCase())
   const id = kind === 9 ? s.ledger.find((r) => r.tx === log.transactionHash)?.id : keys.get(log.args.id)
   assert(who && id, '未知账户或业务号')
@@ -58,6 +62,15 @@ for (const log of await logs()) {
     }
     case 10:
       line(amount === 1n ? 'dao' : 'pool', who, '领取', amount, 'YD')
+      break
+    case 11:
+      line(who, 'pool', 'Agent 推广', amount, 'YD')
+      break
+    case 12: {
+      const { from } = await client.getTransaction({ hash: log.transactionHash })
+      line(accounts.get(from.toLowerCase()), who, 'YD 转账', amount, 'YD')
+      break
+    }
   }
 }
 // 一处不一致即终止，保留原始证据。只在整批核对通过时补齐缺行。

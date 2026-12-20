@@ -153,6 +153,12 @@ export async function applyMove(m) {
     if (!(await query(nexus, 'done', key))) await approve(usd, m.n)
     return execute(key, user, 'hire', to, m.n)
   }
+  if (m.op === 'promoteAgent' || m.op === 'sendYD') {
+    if (!(await query(nexus, 'done', key))) await approve(yd, m.n)
+    return m.op === 'promoteAgent'
+      ? execute(key, user, 'promoteAgent')
+      : execute(key, user, 'sendYD', to, m.n)
+  }
   if (m.op === 'reward')
     return execute(
       key,
@@ -208,7 +214,8 @@ export async function sync(crash = false) {
       .map((log) => decodeEventLog({ abi: nexus.abi, ...log }))
       .find((e) => e.eventName === 'Applied')
     if (move.op !== 'approve') assert(applied, '缺少资金事件')
-    if (['lock', 'hire', 'reward'].includes(move.op)) assert.equal(Number(applied.args.amount), move.n)
+    if (['lock', 'hire', 'reward', 'promoteAgent', 'sendYD'].includes(move.op))
+      assert.equal(Number(applied.args.amount), move.n)
     if (move.op === 'settle') {
       assert.equal(Number(applied.args.amount), t.amount)
       assert.equal(Number(applied.args.extra), t.gain || 0)

@@ -1,5 +1,6 @@
 export type Row = Record<string, any>
 export type Agent = Row & {
+  promotedUntil?: number
   id: string
   name: string
   owner: string

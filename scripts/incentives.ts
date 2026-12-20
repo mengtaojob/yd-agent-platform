@@ -64,3 +64,22 @@ assert.equal(s.users.reduce((n, u) => n + u.yd, 0) + s.pool + s.dao + s.reserve,
 console.log(
   'PASS T22 未获胜上架可领取、版本及克隆去重、自雇与本人派单回避、退款释放、重复任务、每日上限与总量',
 )
+
+const agent = s.agents.find((agent) => agent.id === a)!
+const author = s.users.find((user) => user.id === 'clay')!
+const low = s.users.find((user) => user.id === 'low')!
+const poolBefore = s.pool
+assert.throws(() => command(s, 'mint', 'promoteAgent', { id: a }), /自己的|自己已上架/)
+assert.throws(() => command(s, 'low', 'sendYD', { to: 'clay', amount: 4 }), /余额不足/)
+assert.throws(() => command(s, 'clay', 'sendYD', { to: 'low', amount: 1.5 }), /非法转账/)
+const authorBefore = author.yd
+const lowBefore = low.yd
+command(s, 'clay', 'promoteAgent', { id: a })
+assert.equal(agent.promotedUntil, s.now + 24 * 36e5)
+assert.throws(() => command(s, 'clay', 'promoteAgent', { id: a }), /尚未到期/)
+command(s, 'clay', 'sendYD', { to: 'low', amount: 4 })
+assert.equal(author.yd, authorBefore - 14)
+assert.equal(low.yd, lowBefore + 4)
+assert.equal(s.pool, poolBefore + 10)
+assert.equal(s.users.reduce((n, u) => n + u.yd, 0) + s.pool + s.dao + s.reserve, 1000000)
+console.log('PASS 推广扣费、回流、有效期、授权校验、整数转账及总量守恒')

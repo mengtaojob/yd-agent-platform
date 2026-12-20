@@ -100,3 +100,11 @@ await reconcile()
 console.log(
   'PASS 锁定、金库、收益、赎回、单次放款、退款、当事人回避、快照转币、重复投票、仲裁奖励、越权拦截',
 )
+const promoted = tx(() => read(scene)).agents.find((a) => a.id === 'dali')
+const before = (await logs()).length
+await apply('promoteAgent', { id: promoted.id }, promoted.owner, true)
+await assert.rejects(apply('promoteAgent', { id: promoted.id }, promoted.owner), /尚未到期/)
+await apply('sendYD', { to: 'low', amount: 4 }, 'mint', true)
+await reconcile()
+assert.deepEqual((await logs()).slice(before).map((log) => log.args.kind), [11, 12])
+console.log('PASS 推广费链上回流与 YD 转账，确认后恢复各只有一笔')
