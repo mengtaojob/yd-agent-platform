@@ -45,6 +45,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
         b = { traceId: trace, attempt: 1, input: { prompt: d.sample } }
       sample = JSON.stringify({ request: b, response: await call(port, d.endpoint.split('/').pop(), b) })
     }
+    let chainScope: string | undefined
     const result = tx(() => {
       const { user, scene, disconnected } = session(),
         s = read(scene)
@@ -57,15 +58,17 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
           .update(op + JSON.stringify(d))
           .digest('hex'),
         prior = one('SELECT * FROM commands WHERE scope=? AND key=?', scope, key)
+      if (chain && ['judge', 'recheck'].includes(op)) chainScope = scope
       if (prior) {
         check(prior.hash === hash, '幂等键冲突')
         return JSON.parse(prior.result)
       }
       check(!blocked(scene), '正在等待链上确认')
-      if (chain && ['promoteAgent', 'sendYD'].includes(op)) {
+      if (chain && ['promoteAgent', 'sendYD', 'dispute'].includes(op)) {
         const { nexus } = JSON.parse(readFileSync('.local/deployment.json', 'utf8'))
+        const requiredMethod = op === 'dispute' ? 'reviewTimeout' : op
         check(
-          nexus.abi.some((item: Row) => item.type === 'function' && item.name === op),
+          nexus.abi.some((item: Row) => item.type === 'function' && item.name === requiredMethod),
           '当前本机链合约版本不支持此操作，请使用独立的新部署',
         )
       }
@@ -106,6 +109,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
           check(t && (t.version ?? 1) === d.expectedVersion, '任务内容已变更，请重新核对预算与交付要求')
         }
         result = command(s, user, op, d)
+        if (chainScope && s.moves.length === 1) s.moves[0].command = { scope, key }
         save(s)
       }
       sql('INSERT INTO commands VALUES(?,?,?,?)', scope, key, hash, JSON.stringify(result))
@@ -116,6 +120,11 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       const deadline = Date.now() + 8000
       while (blocked(scene) && Date.now() < deadline) await new Promise((ok) => setTimeout(ok, 100))
       check(!blocked(scene), '等待链上确认超时，请查看本机链和索引服务，恢复后自动核验')
+      if (chainScope) {
+        const saved = one('SELECT result FROM commands WHERE scope=? AND key=?', chainScope, key)
+        const rejected = saved && JSON.parse(saved.result).chainRejected
+        check(!rejected, rejected)
+      }
     }
     check(session().user === user && session().scene === scene, '会话已切换，请刷新查看结果')
     const state = tx(() => {

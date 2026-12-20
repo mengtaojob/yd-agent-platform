@@ -88,11 +88,7 @@ const dispute = { id: 'DIS-TEST', status: '投票中', owner: 'mint', author: 'c
 s.cases.push(dispute)
 const balances = s.users.map((u) => [u.yd, u.usdc])
 escalateCase(s, dispute, '投票截止未达到三票')
-assert.throws(() => command(s, 'mint', 'ackEscalation', { id: dispute.id }), /仅运营/)
-command(s, 'ops', 'ackEscalation', { id: dispute.id })
-const notifications = s.notes.length
-command(s, 'ops', 'ackEscalation', { id: dispute.id })
-assert.equal(s.notes.length, notifications)
+assert(s.notes.some((note) => note.user === 'ops' && note.url.endsWith(dispute.id)))
 assert.equal(dispute.status, '升级处理')
 assert.deepEqual(s.users.map((u) => [u.yd, u.usdc]), balances)
-console.log('PASS 仲裁升级登记、运营接手权限、通知去重及余额不变')
+console.log('PASS 仲裁升级通知及余额不变')

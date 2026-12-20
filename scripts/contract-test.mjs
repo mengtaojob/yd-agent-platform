@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { sync, reconcile, write, deployment, hash, logs, guard } from './chain.mjs'
+import { advanceDisputes, client, sync, reconcile, write, deployment, hash, logs, guard } from './chain.mjs'
 import { read, save, tx, blocked } from '../packages/storage/db.ts'
 import { economy } from '../packages/domain/economy.ts'
 import { command } from '../packages/domain/actions.ts'
@@ -108,3 +108,44 @@ await apply('sendYD', { to: 'low', amount: 4 }, 'mint', true)
 await reconcile()
 assert.deepEqual((await logs()).slice(before).map((log) => log.args.kind), [11, 12])
 console.log('PASS 推广费链上回流与 YD 转账，确认后恢复各只有一笔')
+
+async function advanceHours(hours) {
+  await client.request({ method: 'evm_increaseTime', params: [hours * 3600] })
+  await client.request({ method: 'evm_mine', params: [] })
+  await sync()
+  await advanceDisputes()
+  await sync()
+}
+for (const refund of [false, true]) {
+  const job = await start(true)
+  const { id: caseId } = await apply('dispute', { id: job, choice: 'dali', reason: '超时复审', proof: '测试材料' })
+  await assert.rejects(write(accounts.mint, nexus, 'settle', [key(), hash(job), accounts.mint, true]))
+  if (refund) {
+    // 投票已在应用排队，但索引器停到链上截止以后才恢复。
+    tx(() => {
+      const s = read(scene)
+      command(s, 'j1', 'judge', { id: caseId, i: 1 })
+      save(s)
+    })
+    assert(blocked(scene))
+  }
+  await advanceHours(49)
+  const review = tx(() => read(scene)).cases.find((c) => c.id === caseId)
+  assert.equal(review.round, 2)
+  assert.deepEqual(review.history.at(-1), {})
+  await assert.rejects(write(accounts.j1, nexus, 'vote', [key(), hash(job), 2]))
+  if (refund) {
+    await advanceHours(49)
+    assert.equal(tx(() => read(scene)).cases.find((c) => c.id === caseId).status, '超时退款')
+    await advanceDisputes()
+    assert(!blocked(scene))
+  } else {
+    for (const who of ['j1', 'j2', 'j3']) await apply('judge', { id: caseId, i: 1 }, who)
+  }
+  await settle(job, refund, true)
+  const state = tx(() => read(scene))
+  assert.equal(state.ledger.filter((row) => row.id === job && row.kind === '争议费').length, 1)
+  assert.equal(state.ledger.filter((row) => row.id === job && row.kind === (refund ? '退款' : '放款')).length, 1)
+}
+await reconcile()
+console.log('PASS 链上首轮超时进入复审，三票放款或最终超时退款，各只结算一次')

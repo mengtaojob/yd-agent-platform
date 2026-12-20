@@ -165,7 +165,8 @@ export function Finance() {
     if (!c) return <Link to="/dao">找不到案件，返回治理</Link>
     const task = s.tasks.find((t) => t.id === c.task)
     const target = task?.slots.find((x) => x.id === c.choice)
-    const editable = !c.hist && ['待补交', '复验中', '投票中'].includes(c.status) && s.now < c.until
+    const editable = !c.hist && ['待补交', '复验中', '投票中'].includes(c.status) &&
+      (c.chainUntil ? Date.now() < c.chainUntil : s.now < c.until)
     return (
       <>
         <h1>争议仲裁 · {c.id}</h1>
@@ -188,21 +189,14 @@ export function Finance() {
         </div>
         <p>
           已缴 5 YD · 涉案 {money(c.amount)} USDC ·{' '}
-          {['待补交', '复验中'].includes(c.status) ? '补交及复验截止' : '本轮截止'} {bj(c.until)} · 快照
+          {['待补交', '复验中'].includes(c.status) ? '补交及复验截止' : '本轮截止'} {bj(c.chainUntil ?? c.until)} · 快照
           50 YD，5 人中任一选项满 3 票生效
         </p>
-        {c.status === '升级处理' && (
-          <div className="info">
-            <p>
-              {c.escalation?.reason || '本案未形成有效裁决'} · 本金继续冻结 ·{' '}
-              {c.escalation?.acknowledgedAt ? '运营已接手复核' : '等待运营接手'}
-            </p>
-            {s.me === 'ops' && !c.escalation?.acknowledgedAt && (
-              <button type="button" onClick={() => act('ackEscalation', { id: c.id })}>
-                接手复核
-              </button>
-            )}
-          </div>
+        {!c.hist && c.round >= 2 && (
+          <p className="info">最终复审 · {c.reviewReason} · 到期仍未裁决将原路退还本金，已缴争议费用保留在 DAO 池。</p>
+        )}
+        {c.status === '升级处理' && c.round < 2 && (
+          <p className="info">案件暂未形成裁决，本金冻结中。</p>
         )}
         {c.transactions?.length > 0 && (
           <details className="card">
@@ -211,8 +205,8 @@ export function Finance() {
               <p key={tx.hash}>
                 <a className="link" href={'/api/tx?hash=' + tx.hash} target="_blank" rel="noreferrer">
                   {
-                    { open: '缴费开案', vote: '投票', recheck: '复验', settle: '执行裁决' }[
-                      tx.op as 'open' | 'vote' | 'recheck' | 'settle'
+                    { open: '缴费开案', vote: '投票', recheck: '复验', reviewTimeout: '到期处理', settle: '本金结算' }[
+                      tx.op as 'open' | 'vote' | 'recheck' | 'reviewTimeout' | 'settle'
                     ]
                   }{' '}
                   · 区块 {tx.block} · {tx.hash.slice(0, 14)}…
@@ -262,7 +256,7 @@ export function Finance() {
               </p>
             ))}
             <p>{c.jury.map((x: string) => names[x]).join(' / ')}</p>
-            {['退款给发布者', '放款给作者', '要求补交'].map((v, i) => (
+            {['退款给发布者', '放款给作者', '要求补交'].slice(0, c.round === 1 ? 3 : 2).map((v, i) => (
               <div className="between" key={v}>
                 <b>
                   {Object.values(c.votes).filter((x) => x === i).length} 票 ·{' '}

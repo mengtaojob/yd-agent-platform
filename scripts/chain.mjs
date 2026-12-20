@@ -11,7 +11,8 @@ import {
 } from 'viem'
 import { foundry } from 'viem/chains'
 import { initial } from '../packages/domain/core.ts'
-import { tx, save, one, sql } from '../packages/storage/db.ts'
+import { tx, save, read, blocked, one, sql } from '../packages/storage/db.ts'
+import { expireDispute } from '../packages/domain/economy.ts'
 import assert from 'node:assert/strict'
 export const client = createPublicClient({
   chain: foundry,
@@ -23,6 +24,15 @@ const request = (method, params = []) => client.request({ method, params })
 const file = '.local/deployment.json',
   scene = '本机链'
 export const hash = (s) => keccak256(toBytes(s))
+const moveKey = (m) => hash(m.op + '|' + m.id + '|' + m.rev)
+const blockTime = async () => Number((await client.getBlock()).timestamp) * 1000
+async function confirmElapsed(deadline, latest) {
+  if (latest < deadline && deadline <= Date.now()) {
+    await request('evm_mine')
+    return blockTime()
+  }
+  return latest
+}
 export async function guard() {
   assert.equal(await client.getChainId(), 31337, '网络不符')
   assert.match(await request('web3_clientVersion'), /anvil/i)
@@ -128,7 +138,7 @@ export async function applyMove(m) {
     id = hash(m.id),
     user = accounts[m.user],
     to = accounts[m.to]
-  const key = hash(m.op + '|' + m.id + '|' + m.rev),
+  const key = moveKey(m),
     certKey = hash('cert' + key)
   async function execute(k, from, name, ...args) {
     if (await query(nexus, 'done', k)) {
@@ -170,6 +180,7 @@ export async function applyMove(m) {
     )
   if (m.op === 'vote') return execute(key, user, 'vote', m.i)
   if (m.op === 'recheck') return execute(key, user, 'recheck', m.pass)
+  if (m.op === 'reviewTimeout') return execute(key, admin, 'reviewTimeout')
   if (m.op === 'open' || m.op === 'settle') {
     if (Number((await query(nexus, 'jobs', id))[2]) === 1)
       await execute(
@@ -198,24 +209,56 @@ export async function sync(crash = false) {
   const s = JSON.parse(pending.body),
     { nexus } = deployment()
   for (const move of s.moves) {
-    const receipt = await applyMove({ ...move, rev: s.rev })
+    const input = { ...move, rev: s.rev }
+    let receipt
+    try {
+      receipt = await applyMove(input)
+    } catch (error) {
+      const c = s.cases.find((item) => item.task === move.id)
+      if (s.moves.length !== 1 || !c?.chainUntil || !['vote', 'recheck'].includes(move.op)) throw error
+      const now = await confirmElapsed(c.chainUntil, await blockTime())
+      if (now < c.chainUntil || await query(nexus, 'done', moveKey(input)))
+        throw error
+      // 链上已到期且该操作从未生效，清除这条意图，让到期流程继续。
+      tx(() => {
+        if (one('SELECT body FROM intents WHERE scene=?', scene)?.body !== pending.body) return
+        sql('DELETE FROM intents WHERE scene=?', scene)
+        if (move.command) {
+          sql(
+            'UPDATE commands SET result=? WHERE scope=? AND key=?',
+            JSON.stringify({ chainRejected: '链上投票或复验已截止，请查看案件进度' }),
+            move.command.scope,
+            move.command.key,
+          )
+        }
+      })
+      return
+    }
     if (crash) throw Error('模拟确认后中断')
     const hash = receipt.transactionHash
     const t = s.tasks.find((t) => t.id === move.id)
     if (move.op === 'lock') t.lockId = hash
     if (move.op === 'settle') t.receipt = hash
-    if (t?.caseId && ['open', 'vote', 'recheck', 'settle'].includes(move.op)) {
-      const c = s.cases.find((c) => c.id === t.caseId)
-      c.transactions ??= []
-      c.transactions.push({ hash, op: move.op, block: Number(receipt.blockNumber) })
-    }
     const applied = receipt.logs
       .filter((log) => log.address.toLowerCase() === nexus.address.toLowerCase())
       .map((log) => decodeEventLog({ abi: nexus.abi, ...log }))
       .find((e) => e.eventName === 'Applied')
     if (move.op !== 'approve') assert(applied, '缺少资金事件')
+    if (t?.caseId && ['open', 'vote', 'recheck', 'reviewTimeout', 'settle'].includes(move.op)) {
+      const c = s.cases.find((c) => c.id === t.caseId)
+      c.transactions ??= []
+      c.transactions.push({ hash, op: move.op, block: Number(receipt.blockNumber) })
+      if (move.op !== 'settle' && nexus.abi.some((item) => item.name === 'reviewTimeout')) {
+        const job = await query(nexus, 'jobs', applied.args.id)
+        c.chainUntil = Number(job[6]) * 1000
+      }
+    }
     if (['lock', 'hire', 'reward', 'promoteAgent', 'sendYD'].includes(move.op))
       assert.equal(Number(applied.args.amount), move.n)
+    if (move.op === 'reviewTimeout') {
+      assert.equal(Number(applied.args.amount), Number(move.refund))
+      assert.equal(Number(applied.args.extra), move.round)
+    }
     if (move.op === 'settle') {
       assert.equal(Number(applied.args.amount), t.amount)
       assert.equal(Number(applied.args.extra), t.gain || 0)
@@ -242,6 +285,19 @@ export async function sync(crash = false) {
     if (one('SELECT body FROM intents WHERE scene=?', scene)?.body !== pending.body) return
     sql('DELETE FROM intents WHERE scene=?', scene)
     save(s)
+  })
+}
+export async function advanceDisputes() {
+  if (blocked(scene) || !deployment().nexus.abi.some((item) => item.name === 'reviewTimeout')) return
+  const active = (c) => c.chainUntil && ['投票中', '待补交', '复验中', '升级处理'].includes(c.status)
+  const next = tx(() => Math.min(...read(scene).cases.filter(active).map((c) => c.chainUntil)))
+  if (!Number.isFinite(next)) return
+  const now = await confirmElapsed(next, await blockTime())
+  tx(() => {
+    if (blocked(scene)) return
+    const s = read(scene)
+    const c = s.cases.find((c) => active(c) && c.chainUntil <= now)
+    if (c && expireDispute(s, c)) save(s)
   })
 }
 export async function reconcile() {
@@ -308,6 +364,7 @@ if (cmd === 'index') {
   while (true) {
     try {
       await sync()
+      await advanceDisputes()
     } catch (e) {
       console.error('链上待核验', e.shortMessage || e.message)
     }

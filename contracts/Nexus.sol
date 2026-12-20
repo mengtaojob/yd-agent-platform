@@ -57,6 +57,7 @@ contract Nexus is ReentrancyGuard,Pausable {
     mapping(bytes32=>Job) public jobs;
     mapping(bytes32=>mapping(address=>bool)) public allowed;
     mapping(bytes32=>mapping(address=>bool)) public juror;
+    mapping(bytes32=>bool) public fullJury;
     mapping(bytes32=>mapping(address=>uint32)) public voted;
     mapping(bytes32=>mapping(uint32=>mapping(uint8=>uint8))) public counts;
     mapping(bytes32=>bool) public done;
@@ -99,21 +100,40 @@ contract Nexus is ReentrancyGuard,Pausable {
             address w=jury[i];require(!allowed[id][w]&&w!=j.owner&&!juror[id][w]&&yd.balanceOf(w)>=50);
             juror[id][w]=true;
         }
-        if(jury.length<5)j.until=0;
+        fullJury[id] = jury.length == 5;
+        if (!fullJury[id]) j.until = uint64(block.timestamp);
         yd.safeTransferFrom(msg.sender,address(this),5);dao+=5;feeBudget[id]=5;
         emit Applied(key,id,4,j.owner,5,j.amount);
     }
     function vote(bytes32 key,bytes32 id,uint8 choice) external whenNotPaused once(key) {
-        Job storage j=jobs[id];require(j.phase==Phase.Frozen&&block.timestamp<j.until&&choice<3);
+        Job storage j=jobs[id];require(j.phase==Phase.Frozen&&fullJury[id]&&block.timestamp<j.until);
+        require(choice < (j.round == 1 ? 3 : 2));
         require(juror[id][msg.sender]&&voted[id][msg.sender]<j.round);
         voted[id][msg.sender]=j.round;
-        if(++counts[id][j.round][choice]==3)j.phase=choice==0?Phase.Return:choice==1?Phase.Pay:Phase.Revise;
+        if (++counts[id][j.round][choice] == 3) {
+            j.phase = choice == 0 ? Phase.Return : choice == 1 ? Phase.Pay : Phase.Revise;
+            if (j.phase == Phase.Revise) j.until = uint64(block.timestamp + 24 hours);
+        }
         emit Vote(id,msg.sender,j.round,choice);emit Applied(key,id,5,msg.sender,choice,j.round);
     }
     function recheck(bytes32 key,bytes32 id,bool pass) external once(key){
-        Job storage j=jobs[id];require(msg.sender==j.owner&&j.phase==Phase.Revise);
-        j.phase=pass?Phase.Pay:Phase.Frozen;j.round++;j.until=uint64(block.timestamp+48 hours);
+        Job storage j=jobs[id];
+        require(msg.sender == j.owner && j.phase == Phase.Revise && block.timestamp < j.until);
+        if (pass) j.phase = Phase.Pay;
+        else startFinalReview(j);
         emit Applied(key,id,6,msg.sender,pass?1:0,j.round);
+    }
+    function startFinalReview(Job storage j) private {
+        j.round = 2;
+        j.phase = Phase.Frozen;
+        j.until = uint64(block.timestamp + 48 hours);
+    }
+    function reviewTimeout(bytes32 key, bytes32 id) external admin whenNotPaused once(key) {
+        Job storage j = jobs[id];
+        require((j.phase == Phase.Frozen || j.phase == Phase.Revise) && block.timestamp >= j.until);
+        if (j.round == 1) startFinalReview(j);
+        else j.phase = Phase.Return;
+        emit Applied(key, id, 13, j.owner, j.phase == Phase.Return ? 1 : 0, j.round);
     }
     function settle(bytes32 key,bytes32 id,address to,bool refund) external nonReentrant whenNotPaused once(key){
         Job storage j=jobs[id];require(j.owner==msg.sender);

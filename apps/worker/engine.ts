@@ -3,7 +3,7 @@ import { tx, sql, one, read, save, blocked, db } from '../../packages/storage/db
 import { check, audit, event, enqueue, note } from '../../packages/domain/core'
 import { dispatch } from '../../packages/domain/fair'
 import { schedule } from '../../packages/domain/workflow'
-import { economy, escalateCase } from '../../packages/domain/economy'
+import { economy, expireDispute } from '../../packages/domain/economy'
 import { dramaRequest, validateMovie, assetPattern } from '../../packages/agent-sdk/drama'
 import { call, validate, correlate } from '../../packages/agent-sdk/gateway'
 import { base, type Row, type State, type Task } from '../../packages/domain/model'
@@ -412,12 +412,12 @@ export function tick(worker: string) {
           dirty = true
         }
       }
-      for (const c of s.cases.filter(
-        (c) => !c.hist && ['投票中', '待补交', '复验中'].includes(c.status) && s.now >= c.until,
-      )) {
-        if (c.status === '投票中') escalateCase(s, c, '投票截止未达到三票')
-        else economy(s, c.owner, '_reopen', { id: c.id })
-        dirty = true
+      if (s.mode === 'SIM') {
+        for (const c of s.cases) {
+          if (s.now >= c.until || (c.status === '升级处理' && c.round === 1)) {
+            if (expireDispute(s, c)) dirty = true
+          }
+        }
       }
       if (dirty) save(s)
     }

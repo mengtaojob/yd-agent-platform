@@ -35,6 +35,9 @@ function transfer(
 }
 const digest = (v: string) =>
   createHash('sha256').update(v.trim().toLowerCase().replace(/\s+/g, '')).digest('hex')
+const reviewWindow = 48 * 36e5
+const disputeOpen = (s: State, c: Row) =>
+  s.mode === 'EVM' && c.chainUntil ? Date.now() < c.chainUntil : s.now < c.until
 function allocate(s: State) {
   let available =
     s.pool -
@@ -105,6 +108,37 @@ export function escalateCase(s: State, c: Row, reason: string) {
   for (const who of new Set([c.owner, c.author, 'ops']))
     note(s, who, '治理', c.id + ' · ' + reason + '，本金继续冻结', '/dao/cases/' + c.id)
 }
+function finalReview(s: State, c: Row, t: Task, reason: string) {
+  c.history.push(c.votes)
+  c.votes = {}
+  c.round++
+  c.until = s.now + reviewWindow
+  c.status = c.jury.length === 5 ? '投票中' : '升级处理'
+  c.reviewReason = reason
+  event(s, t, '进入最终复审，不重复收费', '争议冻结')
+  for (const who of new Set([c.owner, c.author, ...c.jury])) {
+    note(s, who, '治理', c.id + ' 进入最终复审', '/dao/cases/' + c.id)
+  }
+}
+export function expireDispute(s: State, c: Row) {
+  if (c.hist || !['投票中', '待补交', '复验中', '升级处理'].includes(c.status)) return false
+  const t = s.tasks.find((task) => task.id === c.task)
+  if (!t || t.receipt || t.payment) return false
+  if (c.round < 2) {
+    const reason =
+      c.jury.length < 5 ? '合格仲裁员不足' : c.status === '投票中' ? '首轮未达到三票' : '补交或复验到期'
+    finalReview(s, c, t, reason)
+  } else {
+    c.status = '超时退款'
+    c.reviewReason = '最终期限内未形成裁决'
+    payLater(s, t)
+    for (const who of new Set([c.owner, c.author])) {
+      note(s, who, '治理', c.id + ' 最终期限已到，将原路退还本金', '/dao/cases/' + c.id)
+    }
+  }
+  intent(s, 'reviewTimeout', { id: t.id, user: c.owner, round: c.round, refund: c.status === '超时退款' })
+  return true
+}
 export function economy(s: State, me: string, op: string, d: Row): Row {
   let id = d.id,
     u = get(s, me),
@@ -114,16 +148,6 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
   const path = '/tasks/' + id + '/',
     token = randomUUID(),
     result = { message: '操作成功' }
-  if (op === 'ackEscalation') {
-    check(me === 'ops' && c?.status === '升级处理', '仅运营可接手已升级的案件')
-    c.escalation ??= { reason: c.jury.length < 5 ? '合格仲裁员不足' : '投票截止未达到三票' }
-    if (c.escalation.acknowledgedAt == null) {
-      c.escalation.acknowledgedAt = s.now
-      for (const who of new Set([c.owner, c.author]))
-        note(s, who, '治理', c.id + ' 已由运营接手复核', '/dao/cases/' + c.id)
-    }
-    return result
-  }
   if (op === 'promoteAgent') {
     check(a && a.owner === me && a.status === '已上架', '只能推广自己已上架的 Agent')
     check((a.promotedUntil ?? 0) <= s.now, '推广尚未到期')
@@ -195,38 +219,36 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     intent(s, 'reward', { id: r.key, user: me, n: r.amount, dao: r.dao })
     return result
   }
-  if (['judge', 'proof', 'revise', 'recheck', '_reopen'].includes(op)) {
+  if (['judge', 'proof', 'revise', 'recheck'].includes(op)) {
     check(c && !c.hist)
     t = s.tasks.find((t) => t.id === c!.task)
     check(t && t.status !== '已完成' && !t.receipt)
     if (op === 'proof') {
-      check([c.owner, c.author].includes(me) && ['投票中', '待补交', '复验中'].includes(c.status))
+      check(
+        [c.owner, c.author].includes(me) &&
+          ['投票中', '待补交', '复验中'].includes(c.status) &&
+          disputeOpen(s, c),
+      )
       c.proofs.push(namesafe(u) + ' · ' + str(d.q))
       return result
     }
     if (op === 'revise') {
-      check(me === c.author && c.status === '待补交' && s.now < c.until)
+      check(me === c.author && c.status === '待补交' && disputeOpen(s, c))
       c.proofs.push('修订 · ' + str(d.q))
       c.status = '复验中'
       note(s, c.owner, '治理', c.id + ' 已补交，请复验', '/dao/cases/' + id)
       return result
     }
-    if (op === 'recheck' || op === '_reopen') {
+    if (op === 'recheck') {
       check(
         me === c.owner &&
-          (op === '_reopen' ||
-            (c.status === '复验中' && s.now < c.until && typeof d.pass === 'boolean')),
+          c.status === '复验中' && disputeOpen(s, c) && typeof d.pass === 'boolean',
       )
       if (d.pass) {
         c.status = '支持作者'
         payLater(s, t, c.choice)
       } else {
-        c.history.push(c.votes)
-        c.votes = {}
-        c.round++
-        c.status = '投票中'
-        c.until = s.now + 48 * 36e5
-        event(s, t, '原案件复审，不重复收费', '争议冻结')
+        finalReview(s, c, t, '补交未通过复验')
       }
       intent(s, 'recheck', { id: t.id, pass: !!d.pass, user: me })
       return result
@@ -235,8 +257,8 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       c.status === '投票中' &&
         c.jury.includes(me) &&
         c.votes[me] == null &&
-        s.now < c.until &&
-        [0, 1, 2].includes(d.i),
+        disputeOpen(s, c) &&
+        (c.round === 1 ? [0, 1, 2] : [0, 1]).includes(d.i),
       '无投票权限、已投票或投票结束',
     )
     c.votes[me] = d.i
@@ -399,7 +421,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
         round: 1,
         votes: {},
         history: [],
-        until: s.now + 48 * 36e5,
+        until: s.now + (jury.length === 5 ? reviewWindow : 0),
       })
       transfer(s, id, me, 'dao', 5, '争议费', 'YD')
       if (jury.length < 5) escalateCase(s, s.cases[0], '合格仲裁员不足')
