@@ -7,6 +7,7 @@ export const chain = process.env.YD_MODE === 'EVM',
   file = '.local/' + (process.env.YD_DB || (chain ? 'evm' : 'sim')) + '.sqlite'
 export const db = new DatabaseSync(file)
 db.exec(readFileSync('packages/storage/001.sql', 'utf8'))
+db.exec(readFileSync('packages/storage/wallet.sql', 'utf8'))
 export const sql = (q: string, ...p: any[]) => db.prepare(q).run(...p)
 export const one = (q: string, ...p: any[]) => db.prepare(q).get(...p) as Row | undefined
 export function tx<T>(fn: () => T): T {

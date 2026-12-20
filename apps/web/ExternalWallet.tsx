@@ -25,7 +25,10 @@ async function walletRequest(action: string, data?: object) {
   return result
 }
 
-export function ExternalWallet() {
+export function ExternalWallet({ networkId = foundry.id, networkName = '本地网络' }: {
+  networkId?: number
+  networkName?: string
+}) {
   const [address, setAddress] = useState<Address>()
   const [chainId, setChainId] = useState<number>()
   const [busy, setBusy] = useState(false)
@@ -37,7 +40,7 @@ export function ExternalWallet() {
   const [amount, setAmount] = useState('')
   const [sent, setSent] = useState<{ address: Address; hash: string }>()
   const connection = useRef(0)
-  const signedIn = !!address && chainId === foundry.id && session === address
+  const signedIn = !!address && chainId === networkId && session === address
 
   const readWallet = useCallback(async (provider: Provider, accountsMethod = 'eth_accounts') => {
     const requestId = ++connection.current
@@ -98,7 +101,7 @@ export function ExternalWallet() {
 
   async function signIn() {
     const provider = injectedWallet()
-    if (!provider || !address || chainId !== foundry.id) return
+    if (!provider || !address || chainId !== networkId) return
     const connectedAt = connection.current
     setBusy(true)
     setNotice('')
@@ -159,22 +162,25 @@ export function ExternalWallet() {
       const [network, accounts, walletBlock] = await Promise.all([
         provider.request({ method: 'eth_chainId' }),
         provider.request({ method: 'eth_accounts' }),
-        provider.request({ method: 'eth_getBlockByNumber', params: [numberToHex(BigInt(snapshot.block)), false] }),
+        provider.request({
+          method: 'eth_getBlockByNumber',
+          params: [numberToHex(BigInt(snapshot.networkBlock ?? snapshot.block)), false],
+        }),
       ])
       if (
         connectedAt !== connection.current ||
-        typeof network !== 'string' || Number(network) !== foundry.id ||
+        typeof network !== 'string' || Number(network) !== networkId ||
         !Array.isArray(accounts) || typeof accounts[0] !== 'string' || accounts[0].toLowerCase() !== address.toLowerCase()
       ) throw Error('钱包账户或网络已切换，请核对后重试。')
       if (!walletBlock || (walletBlock as { hash?: string }).hash !== snapshot.blockHash) {
-        throw Error('钱包连接的节点与平台本地链不一致。')
+        throw Error(networkId === foundry.id ? '钱包连接的节点与平台本地链不一致。' : '钱包和平台读取到的测试网区块不一致，请稍后重试。')
       }
       const data = encodeFunctionData({ abi: transferAbi, functionName: 'transfer', args: [to, value] })
       let hash: unknown
       try {
         hash = await provider.request({
           method: 'eth_sendTransaction',
-          params: [{ from: address, to: snapshot.token, data, chainId: numberToHex(foundry.id) }],
+          params: [{ from: address, to: snapshot.token, data, chainId: numberToHex(networkId) }],
         })
       } catch {
         throw Error('未完成钱包转账，请检查钱包的确认提示和 Gas 余额。')
@@ -232,7 +238,11 @@ export function ExternalWallet() {
       <h2>外部钱包</h2>
       {address && <code>{address}</code>}
       {address && (
-        <p>{chainId === foundry.id ? '已连接本地网络 31337' : '请在钱包中切换到本地网络 31337。'}</p>
+        <p>
+          {chainId === networkId
+            ? '已连接' + networkName + ' ' + networkId
+            : '请在钱包中切换到' + networkName + ' ' + networkId + '。'}
+        </p>
       )}
       {signedIn && <p role="status">钱包已签名登录</p>}
       {signedIn && balance && balance.address === address && (
@@ -259,7 +269,7 @@ export function ExternalWallet() {
           {address ? '重新连接外部钱包' : '连接外部钱包'}
         </button>
         {address && !signedIn && (
-          <button type="button" onClick={signIn} disabled={busy || chainId !== foundry.id}>
+          <button type="button" onClick={signIn} disabled={busy || chainId !== networkId}>
             签名登录
           </button>
         )}

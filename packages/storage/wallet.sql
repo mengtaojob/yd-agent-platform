@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS wallet_challenges(
+  id TEXT PRIMARY KEY, origin TEXT NOT NULL, address TEXT NOT NULL, message TEXT NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wallet_sessions(
+  id TEXT PRIMARY KEY, origin TEXT NOT NULL, address TEXT NOT NULL, expires INTEGER NOT NULL
+);

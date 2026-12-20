@@ -2,19 +2,22 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createPublicClient, getAddress, http, isAddress, parseAbi, verifyMessage, type Address } from 'viem'
-import { foundry } from 'viem/chains'
+import { foundry, sepolia } from 'viem/chains'
 import { createSiweMessage } from 'viem/siwe'
-import { chain, one, sql, tx } from '../../../packages/storage/db'
 import { anvilRpcUrl } from '../../../packages/storage/anvil.mjs'
+import { sepoliaConfig } from '../../../packages/storage/sepolia.mjs'
+import { sepoliaWalletStore } from '../../../packages/storage/sepolia-wallet'
 
 const challengeLifetime = 5 * 60
 const sessionLifetime = 8 * 3600
 const randomId = () => randomBytes(24).toString('hex')
 const cookie = (name: string, value: string, maxAge: number) =>
   name + '=' + value + '; Path=/api/wallet; HttpOnly; SameSite=Strict; Max-Age=' + maxAge
+const sepoliaWallet = process.env.YD_WALLET_NETWORK === 'sepolia' ? sepoliaConfig() : undefined
+const network = sepoliaWallet ? sepolia : foundry
 const rpc = createPublicClient({
-  chain: foundry,
-  transport: http(anvilRpcUrl, { retryCount: 0, timeout: 3000 }),
+  chain: network,
+  transport: http(sepoliaWallet?.rpcUrl ?? anvilRpcUrl, { retryCount: 0, timeout: 6000 }),
   cacheTime: 0,
 })
 const ydAbi = parseAbi(['function balanceOf(address owner) view returns (uint256)'])
@@ -22,9 +25,10 @@ const ydAbi = parseAbi(['function balanceOf(address owner) view returns (uint256
 export default async function wallet(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store')
   const host = req.headers.host ?? ''
-  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host) || !chain) {
-    return res.status(404).json({ message: '外部钱包需要本机 EVM 模式。' })
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host) || (!sepoliaWallet && process.env.YD_MODE !== 'EVM')) {
+    return res.status(404).json({ message: '外部钱包需要本机 EVM 或 Sepolia 钱包模式。' })
   }
+  const { one, sql, tx } = sepoliaWallet ? sepoliaWalletStore() : await import('../../../packages/storage/db')
   const origin = 'http://' + host
   const { action } = req.query
   const sessionId = req.cookies.yd_wallet ?? ''
@@ -37,13 +41,16 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
     if (action === 'session') return res.json({ address: session?.address ?? null })
     if (!session) return res.status(401).json({ message: '请先完成钱包签名登录。' })
     try {
-      const { yd } = JSON.parse(readFileSync('.local/deployment.json', 'utf8'))
-      if (!yd || !isAddress(yd.address) || await rpc.getChainId() !== foundry.id) {
-        return res.status(503).json({ message: '本机链或 YD 合约配置不匹配。' })
+      const deployment = JSON.parse(readFileSync(sepoliaWallet?.deploymentFile ?? '.local/deployment.json', 'utf8'))
+      const token = sepoliaWallet ? deployment.yd : deployment.yd?.address
+      if ((sepoliaWallet && (!deployment.ready || deployment.chainId !== network.id)) ||
+        typeof token !== 'string' || !isAddress(token) || await rpc.getChainId() !== network.id) {
+        return res.status(503).json({ message: '测试链或 YD 合约配置不匹配。' })
       }
       const block = await rpc.getBlock()
+      const networkBlock = sepoliaWallet && !sepoliaWallet.rehearsal ? await rpc.getBlock({ blockTag: 'safe' }) : block
       const balance = await rpc.readContract({
-        address: yd.address,
+        address: token,
         abi: ydAbi,
         functionName: 'balanceOf',
         args: [session.address as Address],
@@ -52,9 +59,10 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
       return res.json({
         address: session.address,
         balance: balance.toString(),
-        token: yd.address,
+        token,
         block: block.number.toString(),
-        blockHash: block.hash,
+        networkBlock: networkBlock.number.toString(),
+        blockHash: networkBlock.hash,
       })
     } catch {
       return res.status(503).json({ message: '暂时无法读取链上 YD 余额。' })
@@ -69,8 +77,8 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
   }
   if (action === 'challenge') {
     const { address, chainId } = req.body ?? {}
-    if (typeof address !== 'string' || !isAddress(address) || chainId !== foundry.id) {
-      return res.status(400).json({ message: '请先连接本地网络上的钱包账户。' })
+    if (typeof address !== 'string' || !isAddress(address) || chainId !== network.id) {
+      return res.status(400).json({ message: '请先连接指定测试网的钱包账户。' })
     }
     const id = randomId()
     const now = new Date()
@@ -79,7 +87,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
       domain: host,
       address: getAddress(address),
       statement: 'Sign in to YD Nexus with this wallet.',
-      uri: origin + '/wallet',
+      uri: origin + (sepoliaWallet ? '/sepolia-wallet' : '/wallet'),
       scheme: 'http',
       version: '1',
       chainId,
