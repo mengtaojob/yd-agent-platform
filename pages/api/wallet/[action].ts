@@ -1,15 +1,23 @@
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { getAddress, isAddress, verifyMessage, type Address } from 'viem'
+import { createPublicClient, getAddress, http, isAddress, parseAbi, verifyMessage, type Address } from 'viem'
 import { foundry } from 'viem/chains'
 import { createSiweMessage } from 'viem/siwe'
 import { chain, one, sql, tx } from '../../../packages/storage/db'
+import { anvilRpcUrl } from '../../../packages/storage/anvil.mjs'
 
 const challengeLifetime = 5 * 60
 const sessionLifetime = 8 * 3600
 const randomId = () => randomBytes(24).toString('hex')
 const cookie = (name: string, value: string, maxAge: number) =>
   name + '=' + value + '; Path=/api/wallet; HttpOnly; SameSite=Strict; Max-Age=' + maxAge
+const rpc = createPublicClient({
+  chain: foundry,
+  transport: http(anvilRpcUrl, { retryCount: 0, timeout: 3000 }),
+  cacheTime: 0,
+})
+const ydAbi = parseAbi(['function balanceOf(address owner) view returns (uint256)'])
 
 export default async function wallet(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store')
@@ -21,12 +29,30 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
   const { action } = req.query
   const sessionId = req.cookies.yd_wallet ?? ''
   const challengeId = req.cookies.yd_wallet_challenge ?? ''
-  if (action === 'session' && req.method === 'GET') {
+  if ((action === 'session' || action === 'balance') && req.method === 'GET') {
     const session = one(
       'SELECT address,expires FROM wallet_sessions WHERE id=? AND origin=? AND expires>?',
       sessionId, origin, Date.now(),
     )
-    return res.json({ address: session?.address ?? null })
+    if (action === 'session') return res.json({ address: session?.address ?? null })
+    if (!session) return res.status(401).json({ message: '请先完成钱包签名登录。' })
+    try {
+      const { yd } = JSON.parse(readFileSync('.local/deployment.json', 'utf8'))
+      if (!yd || !isAddress(yd.address) || await rpc.getChainId() !== foundry.id) {
+        return res.status(503).json({ message: '本机链或 YD 合约配置不匹配。' })
+      }
+      const block = await rpc.getBlockNumber()
+      const balance = await rpc.readContract({
+        address: yd.address,
+        abi: ydAbi,
+        functionName: 'balanceOf',
+        args: [session.address as Address],
+        blockNumber: block,
+      })
+      return res.json({ address: session.address, balance: balance.toString(), block: block.toString() })
+    } catch {
+      return res.status(503).json({ message: '暂时无法读取链上 YD 余额。' })
+    }
   }
   if (
     req.method !== 'POST' ||

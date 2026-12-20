@@ -13,10 +13,11 @@ import { foundry } from 'viem/chains'
 import { initial } from '../packages/domain/core.ts'
 import { tx, save, read, blocked, one, sql } from '../packages/storage/db.ts'
 import { expireDispute } from '../packages/domain/economy.ts'
+import { anvilRpcUrl } from '../packages/storage/anvil.mjs'
 import assert from 'node:assert/strict'
 export const client = createPublicClient({
   chain: foundry,
-  transport: http('http://127.0.0.1:8545', { retryCount: 0 }),
+  transport: http(anvilRpcUrl, { retryCount: 0 }),
   pollingInterval: 80,
   cacheTime: 0,
 })

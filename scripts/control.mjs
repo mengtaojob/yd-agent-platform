@@ -1,6 +1,7 @@
 import { readFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'
+import { anvilPort, anvilRpcUrl } from '../packages/storage/anvil.mjs'
 mkdirSync('.local', { recursive: true })
 const command = process.argv[2],
   port = process.env.PORT || 3000
@@ -12,7 +13,7 @@ if (command === 'chain') {
       '--host',
       '127.0.0.1',
       '--port',
-      '8545',
+      String(anvilPort),
       '--chain-id',
       '31337',
       '--accounts',
@@ -27,7 +28,7 @@ if (command === 'chain') {
   )
   writeFileSync('.local/pid-chain', String(child.pid))
   child.on('exit', (code) => (process.exitCode = code || 0))
-  console.log('Anvil · 127.0.0.1:8545 · 31337')
+  console.log('Anvil · ' + anvilRpcUrl + ' · 31337')
 } else if (command === 'stop' || command === 'chain-stop') {
   const chain = command === 'chain-stop',
     pid = Number(readFileSync('.local/pid-' + (chain ? 'chain' : port)))

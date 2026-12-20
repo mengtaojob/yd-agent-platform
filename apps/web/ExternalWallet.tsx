@@ -29,7 +29,10 @@ export function ExternalWallet() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [session, setSession] = useState<Address>()
+  const [balance, setBalance] = useState<{ address: Address; balance: string; block: string }>()
+  const [balanceError, setBalanceError] = useState('')
   const connection = useRef(0)
+  const signedIn = !!address && chainId === foundry.id && session === address
 
   const readWallet = useCallback(async (provider: Provider, accountsMethod = 'eth_accounts') => {
     const requestId = ++connection.current
@@ -127,7 +130,40 @@ export function ExternalWallet() {
     }
   }
 
-  const signedIn = !!address && chainId === foundry.id && session === address
+  useEffect(() => {
+    if (!signedIn) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh() {
+      try {
+        const response = await fetch('/api/wallet/balance', { signal: controller.signal })
+        if (controller.signal.aborted) return
+        if (response.status === 401) {
+          setSession(undefined)
+          return
+        }
+        if (!response.ok) throw Error('余额暂不可用')
+        const result = await response.json()
+        if (!controller.signal.aborted && result.address === address) {
+          setBalance(result)
+          setBalanceError('')
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setBalance(undefined)
+          setBalanceError('暂时无法读取链上 YD 余额，稍后会自动重试。')
+        }
+      }
+      if (!controller.signal.aborted) timer = setTimeout(refresh, 4000)
+    }
+    void refresh()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+      setBalance(undefined)
+      setBalanceError('')
+    }
+  }, [signedIn, address])
 
   return (
     <section className="card stack">
@@ -137,6 +173,10 @@ export function ExternalWallet() {
         <p>{chainId === foundry.id ? '已连接本地网络 31337' : '请在钱包中切换到本地网络 31337。'}</p>
       )}
       {signedIn && <p role="status">钱包已签名登录</p>}
+      {signedIn && balance && balance.address === address && (
+        <p>链上余额 <strong>{balance.balance} YD</strong> · 区块 {balance.block}</p>
+      )}
+      {signedIn && balanceError && <p role="status">{balanceError}</p>}
       {session && !signedIn && <p>当前连接和已登录的钱包会话不一致。</p>}
       <div className="row">
         <button type="button" onClick={connect} disabled={busy}>
