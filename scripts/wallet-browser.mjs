@@ -41,6 +41,7 @@ try {
     window.ethereum = {
       async request({ method, params }) {
         if (method === 'eth_chainId') return chain
+        if (method === 'eth_getBlockByNumber') return { hash: '0x' + '00'.repeat(32) }
         if (method === 'eth_requestAccounts') localStorage.setItem('test-wallet-connected', 'true')
         if (method === 'eth_requestAccounts' || method === 'eth_accounts') {
           return localStorage.getItem('test-wallet-connected') ? [selected] : []
@@ -80,6 +81,11 @@ try {
   await wallet.getByText('23 YD', { exact: true }).waitFor()
   const balance = await (await page.request.get(origin + '/api/wallet/balance?address=' + admin)).json()
   assert.deepEqual([balance.address, balance.balance], [account.address, '23'])
+  assert.equal(await query(yd, 'balanceOf', account.address), 23n)
+  await wallet.getByLabel('外部收款地址').fill(other.address)
+  await wallet.getByLabel('转账数量（YD）').fill('7')
+  await button('在钱包中确认转账').click()
+  await wallet.getByText('钱包连接的节点与平台本地链不一致。').waitFor()
   assert.equal(await query(yd, 'balanceOf', account.address), 23n)
   await page.evaluate(() => window.testSwitchWallet(true))
   await wallet.getByText(other.address, { exact: true }).waitFor()

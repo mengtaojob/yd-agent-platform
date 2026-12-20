@@ -41,15 +41,21 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
       if (!yd || !isAddress(yd.address) || await rpc.getChainId() !== foundry.id) {
         return res.status(503).json({ message: '本机链或 YD 合约配置不匹配。' })
       }
-      const block = await rpc.getBlockNumber()
+      const block = await rpc.getBlock()
       const balance = await rpc.readContract({
         address: yd.address,
         abi: ydAbi,
         functionName: 'balanceOf',
         args: [session.address as Address],
-        blockNumber: block,
+        blockNumber: block.number,
       })
-      return res.json({ address: session.address, balance: balance.toString(), block: block.toString() })
+      return res.json({
+        address: session.address,
+        balance: balance.toString(),
+        token: yd.address,
+        block: block.number.toString(),
+        blockHash: block.hash,
+      })
     } catch {
       return res.status(503).json({ message: '暂时无法读取链上 YD 余额。' })
     }

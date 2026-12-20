@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getAddress, isAddress, stringToHex, type Address } from 'viem'
+import { encodeFunctionData, getAddress, isAddress, numberToHex, parseAbi, stringToHex, zeroAddress, type Address } from 'viem'
 import { foundry } from 'viem/chains'
 
 type Provider = {
@@ -11,6 +11,8 @@ type Provider = {
 function injectedWallet() {
   return (window as Window & { ethereum?: Provider }).ethereum
 }
+
+const transferAbi = parseAbi(['function transfer(address to, uint256 amount) returns (bool)'])
 
 async function walletRequest(action: string, data?: object) {
   const response = await fetch('/api/wallet/' + action, data && {
@@ -31,6 +33,9 @@ export function ExternalWallet() {
   const [session, setSession] = useState<Address>()
   const [balance, setBalance] = useState<{ address: Address; balance: string; block: string }>()
   const [balanceError, setBalanceError] = useState('')
+  const [recipient, setRecipient] = useState('')
+  const [amount, setAmount] = useState('')
+  const [sent, setSent] = useState<{ address: Address; hash: string }>()
   const connection = useRef(0)
   const signedIn = !!address && chainId === foundry.id && session === address
 
@@ -130,6 +135,63 @@ export function ExternalWallet() {
     }
   }
 
+  async function sendYD() {
+    const provider = injectedWallet()
+    if (!signedIn || !provider || !address) return
+    const to = recipient.trim()
+    if (!isAddress(to) || getAddress(to) === address || getAddress(to) === zeroAddress) {
+      setNotice('请输入有效的其他钱包地址。')
+      return
+    }
+    if (!/^[1-9]\d{0,77}$/.test(amount)) {
+      setNotice('请输入正整数 YD 数量。')
+      return
+    }
+    const connectedAt = connection.current
+    const value = BigInt(amount)
+    setBusy(true)
+    setNotice('')
+    try {
+      const snapshot = await walletRequest('balance')
+      if (snapshot.address !== address) throw Error('钱包会话已变化，请重新登录。')
+      if (value > BigInt(snapshot.balance)) throw Error('链上 YD 余额不足。')
+      if (getAddress(to) === getAddress(snapshot.token)) throw Error('收款地址不能是 YD 合约。')
+      const [network, accounts, walletBlock] = await Promise.all([
+        provider.request({ method: 'eth_chainId' }),
+        provider.request({ method: 'eth_accounts' }),
+        provider.request({ method: 'eth_getBlockByNumber', params: [numberToHex(BigInt(snapshot.block)), false] }),
+      ])
+      if (
+        connectedAt !== connection.current ||
+        typeof network !== 'string' || Number(network) !== foundry.id ||
+        !Array.isArray(accounts) || typeof accounts[0] !== 'string' || accounts[0].toLowerCase() !== address.toLowerCase()
+      ) throw Error('钱包账户或网络已切换，请核对后重试。')
+      if (!walletBlock || (walletBlock as { hash?: string }).hash !== snapshot.blockHash) {
+        throw Error('钱包连接的节点与平台本地链不一致。')
+      }
+      const data = encodeFunctionData({ abi: transferAbi, functionName: 'transfer', args: [to, value] })
+      let hash: unknown
+      try {
+        hash = await provider.request({
+          method: 'eth_sendTransaction',
+          params: [{ from: address, to: snapshot.token, data, chainId: numberToHex(foundry.id) }],
+        })
+      } catch {
+        throw Error('未完成钱包转账，请检查钱包的确认提示和 Gas 余额。')
+      }
+      if (typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash)) {
+        throw Error('钱包未返回交易哈希，请先查看钱包活动。')
+      }
+      setSent({ address, hash })
+      setRecipient('')
+      setAmount('')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : '转账提交失败。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   useEffect(() => {
     if (!signedIn) return
     const controller = new AbortController()
@@ -177,6 +239,20 @@ export function ExternalWallet() {
         <p>链上余额 <strong>{balance.balance} YD</strong> · 区块 {balance.block}</p>
       )}
       {signedIn && balanceError && <p role="status">{balanceError}</p>}
+      {signedIn && (
+        <form className="stack" onSubmit={(event) => { event.preventDefault(); void sendYD() }}>
+          <label>
+            外部收款地址
+            <input required value={recipient} onChange={(event) => setRecipient(event.target.value)} />
+          </label>
+          <label>
+            转账数量（YD）
+            <input required inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          </label>
+          <button type="submit" disabled={busy || !balance || balance.address !== address}>在钱包中确认转账</button>
+          {sent?.address === address && sent && <p role="status">交易已提交 <code>{sent.hash}</code></p>}
+        </form>
+      )}
       {session && !signedIn && <p>当前连接和已登录的钱包会话不一致。</p>}
       <div className="row">
         <button type="button" onClick={connect} disabled={busy}>
