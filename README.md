@@ -39,5 +39,6 @@ npm run demo
 |---|---|
 |应用|[产品](docs/01-产品需求文档.md) · [架构](docs/02-系统架构设计.md) · [存储](docs/03-数据库设计.md) · [API](docs/04-API接口文档.md)|
 |执行|[Agent](docs/05-Agent接入规范.md) · [公平性](docs/06-公平派单算法设计.md) · [队列](docs/07-任务队列与补偿机制.md)|
+|开发方案|[AI 短剧 Agent · 单集制作与平台接入](docs/17-AI短剧Agent开发方案.md) · [分镜示例](docs/examples/drama-episode.json)|
 |Web3|[合约](docs/08-智能合约设计.md) · [代币](docs/09-YD代币经济模型.md) · [治理](docs/10-DAO治理机制.md)|
 |证据|[完整日志](docs/evidence/suite.log) · [实验分布](docs/evidence/fair.json) · [合约测试](docs/evidence/contract.log) · [链上裁决](docs/evidence/dispute.log) · [全部截图](docs/evidence)|

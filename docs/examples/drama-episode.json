@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "drama.plan.v1",
+  "prompt": "深夜，程序员林川收到来自一分钟后的语音，救下了未来的自己。",
+  "title": "一分钟来电",
+  "format": {"width": 720, "height": 1280, "fps": 24, "frames": 720, "language": "zh-CN"},
+  "bible": {
+    "characters": {"lin": {"look": "黑框眼镜，灰卫衣，短黑发，成年男性", "ref": "lin-front", "voice": "lin-zh"}},
+    "locations": {"office": {"ref": "office-wide", "layout": "夜雨，左窗右门，显示器居中，右侧红色总闸", "light": "冷蓝屏光，右侧暖灯"}},
+    "style": "写实悬疑，竖屏，镜头不越轴",
+    "music": "licensed-pulse"
+  },
+  "shots": [
+    {"id":"S01","frames":[0,144],"beat":"异常来电","cast":["lin"],"place":"office","camera":"近景慢推","action":"林川停下打字，桌上的手机振动","stateIn":"电源开","stateOut":"手机接通","line":{"speaker":"lin","source":"phone","at":48,"until":132,"text":"我是，一分钟后的你。"},"sfx":"振动","overlay":"来电时间 02:01 · 当前 02:00"},
+    {"id":"S02","frames":[144,288],"beat":"警告","cast":["lin"],"place":"office","camera":"侧面中景固定","action":"林川听着手机，回头望向右边的总闸","stateIn":"手机接通","stateOut":"看向总闸","line":{"speaker":"lin","source":"phone","at":156,"until":254,"text":"别碰机箱，先拉总闸！"},"sfx":"电流杂音"},
+    {"id":"S03","frames":[288,432],"beat":"验证危险","cast":["lin"],"place":"office","camera":"特写下摇","action":"林川手指停在冒火星的机箱上方，迅速缩回","stateIn":"看向总闸","stateOut":"缩手","line":null,"sfx":"电火花"},
+    {"id":"S04","frames":[432,576],"beat":"化险","cast":["lin"],"place":"office","camera":"中景跟移","action":"林川向右拉下总闸，屏幕熄灭，窗外月光照亮侧脸","stateIn":"缩手","stateOut":"断电，月光","line":null,"sfx":"开关落下，音乐停"},
+    {"id":"S05","frames":[576,720],"beat":"闭环","cast":["lin"],"place":"office","camera":"过肩近景慢推","action":"月光下，林川拿起手机，给一分钟前的自己留言","stateIn":"断电，月光","stateOut":"留言已发送","line":{"speaker":"lin","source":"room","at":606,"until":704,"text":"我是，一分钟后的你。"},"sfx":"发送提示音","overlay":"02:01 · 发送给 02:00 的我"}
+  ]
+}
