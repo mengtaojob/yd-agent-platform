@@ -1,3 +1,4 @@
+import { copyPrefix } from '../../packages/agent-sdk/copy-order'
 import { useEffect, useMemo, useState } from 'react'
 import {
   createPublicClient,
@@ -22,7 +23,7 @@ const abi = parseAbi([
   'function accept(uint256)',
   'function refund(address,uint256)',
 ])
-export type TaskNetwork = { escrow: Address; token: Address; usd: Address }
+export type TaskNetwork = { copyAuthor?: Address; escrow: Address; token: Address; usd: Address }
 type Snapshot = TaskNetwork & { address: Address; networkBlock: string; blockHash: Hex }
 type Provider = Parameters<typeof custom>[0]
 
@@ -42,6 +43,7 @@ export function TaskWallet({
     () => createPublicClient({ chain: sepolia, transport: custom(provider), cacheTime: 0 }),
     [provider],
   )
+  const [copy, setCopy] = useState(false)
   const [title, setTitle] = useState('')
   const [author, setAuthor] = useState('')
   const [amount, setAmount] = useState('')
@@ -121,6 +123,51 @@ export function TaskWallet({
     }
   }, [client, escrow, owner, selected, pending])
 
+  const copyId =
+    order &&
+    order.author === network.copyAuthor &&
+    order.token === token &&
+    order.amount === 1n &&
+    order.title.startsWith(copyPrefix)
+      ? order.id.toString()
+      : undefined
+  const [delivery, setDelivery] = useState<{ id: string; text: string; model: string }>()
+  const [failure, setFailure] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const delivered = copyId && delivery?.id === copyId ? delivery : undefined
+  useEffect(() => {
+    if (!copyId) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function load() {
+      setFailure('')
+      try {
+        const response = await fetch('/api/wallet/copy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ owner, id: copyId }),
+          signal: controller.signal,
+        })
+        const data = await response.json()
+        if (controller.signal.aborted) return
+        if (response.status === 202) {
+          timer = setTimeout(load, 3000)
+          return
+        }
+        if (!response.ok || !data.text) throw Error(data.message || '没有收到文案')
+        setDelivery({ id: String(copyId), model: data.model, text: data.text })
+      } catch (e) {
+        if (!controller.signal.aborted) setFailure(e instanceof Error ? e.message : '未能读取交付')
+      }
+    }
+    if (attempt) timer = setTimeout(load, 300)
+    else void load()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [copyId, owner, attempt])
+
   async function submit(action: 'post' | 'accept' | 'refund') {
     setPending(true)
     setMessage('')
@@ -150,7 +197,10 @@ export function TaskWallet({
       if (action === 'post') {
         if (!isAddress(author) || [owner, escrow, zeroAddress].includes(getAddress(author)))
           throw Error('请填写有效的其他作者地址。')
-        if (!title.trim() || new TextEncoder().encode(title.trim()).length > 180)
+        const taskTitle = (copy ? copyPrefix : '') + title.trim()
+        if (copy && (author !== network.copyAuthor || asset !== 'YD' || amount !== '1'))
+          throw Error('请重新选择文案 Agent')
+        if (!title.trim() || new TextEncoder().encode(taskTitle).length > 180)
           throw Error('标题须为 1 至 180 字节。')
         const yd = asset === 'YD'
         if (!(yd ? /^\d+$/ : /^\d+(\.\d{1,6})?$/).test(amount))
@@ -176,13 +226,14 @@ export function TaskWallet({
           await wallet.writeContract({
             ...contract,
             functionName: 'post',
-            args: [id, author, currency, value, BigInt(minutes) * 60n, title.trim()],
+            args: [id, author, currency, value, BigInt(minutes) * 60n, taskTitle],
           }),
         )
         setSelected(id)
         setTitle('')
-        setAmount('')
+        if (!copy) setAmount('')
       } else if (order) {
+        if (action === 'accept' && copyId && !delivered) throw Error('请等待文案交付')
         const hash =
           action === 'accept'
             ? await wallet.writeContract({ ...contract, functionName: 'accept', args: [order.id] })
@@ -217,18 +268,38 @@ export function TaskWallet({
           void submit('post')
         }}
       >
+        {network.copyAuthor && (
+          <button
+            type="button"
+            disabled={pending}
+            aria-pressed={copy}
+            onClick={() => {
+              setAuthor(copy ? '' : network.copyAuthor!)
+              setAmount(copy ? '' : '1')
+              setAsset('YD')
+              setCopy(!copy)
+            }}
+          >
+            {copy ? '切回普通任务' : '使用 AI 文案 Agent · 1 YD'}
+          </button>
+        )}
         <label>
-          任务标题
+          {copy ? '文案需求（公开上链，托管后自动生成）' : '任务标题'}
           <input required value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label>
           作者钱包地址
-          <input required value={author} onChange={(e) => setAuthor(e.target.value.trim())} />
+          <input
+            required
+            readOnly={copy}
+            value={author}
+            onChange={(e) => setAuthor(e.target.value.trim())}
+          />
         </label>
         <div className="row">
           <label>
             支付币种
-            <select value={asset} onChange={(e) => setAsset(e.target.value)}>
+            <select disabled={copy} value={asset} onChange={(e) => setAsset(e.target.value)}>
               <option>YD</option>
               <option>MockUSDC</option>
             </select>
@@ -238,6 +309,7 @@ export function TaskWallet({
             <input
               required
               inputMode="decimal"
+              readOnly={copy}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
@@ -284,10 +356,32 @@ export function TaskWallet({
             </p>
           )}
           <p>截止时间 {new Date(Number(order.deadline) * 1000).toLocaleString()}</p>
+          {copyId && (
+            <section className="stack">
+              <h3>AI 文案交付</h3>
+              {delivered ? (
+                <>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{delivered.text}</p>
+                  <small>本机模型 {delivered.model}</small>
+                </>
+              ) : failure ? (
+                <>
+                  <p role="alert">{failure}</p>
+                  {order.state === 1 && !order.expired && (
+                    <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+                      重试交付
+                    </button>
+                  )}
+                </>
+              ) : (
+                <p role="status">正在核验托管并读取文案…</p>
+              )}
+            </section>
+          )}
           {order.state === 1 && (
             <button
               type="button"
-              disabled={pending || !!error}
+              disabled={pending || !!error || (!!copyId && !delivered && !order.expired)}
               onClick={() => void submit(order.expired ? 'refund' : 'accept')}
             >
               {order.expired ? '超时退款' : '验收并付款'}

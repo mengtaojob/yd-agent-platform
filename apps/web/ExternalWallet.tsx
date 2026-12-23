@@ -266,7 +266,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
       )}
       {signedIn && balance?.address === address && address && balance?.escrow && balance.usd && balance.token && (
         <TaskWallet key={address + balance.escrow} owner={address}
-          network={{ escrow: balance.escrow, usd: balance.usd, token: balance.token }}
+          network={{ escrow: balance.escrow, usd: balance.usd, token: balance.token, copyAuthor: balance.copyAuthor }}
           provider={injectedWallet()!} snapshot={() => walletRequest('balance')} />
       )}
       {session && !signedIn && <p>当前连接和已登录的钱包会话不一致。</p>}
