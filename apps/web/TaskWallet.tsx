@@ -61,6 +61,8 @@ export function TaskWallet({
     token: Address
     amount: bigint
     title: string
+    block: bigint
+    balances?: bigint[]
   }>()
 
   useEffect(() => {
@@ -79,8 +81,22 @@ export function TaskWallet({
             functionName: 'tasks',
             args: [owner, id],
           })
+          // 用同一区块的余额和任务状态对账。余额 RPC 故障不能阻止退款。
+          const balances = await Promise.all(
+            [owner, author].map((account) =>
+              client.readContract({
+                address: token,
+                abi: erc20Abi,
+                blockNumber: block.number,
+                functionName: 'balanceOf',
+                args: [account],
+              }),
+            ),
+          ).catch(() => undefined)
           if (active)
             setOrder({
+              block: block.number,
+              balances,
               id,
               count,
               author,
@@ -259,6 +275,14 @@ export function TaskWallet({
             {['', '托管中', '已付款', '已退款'][order.state]}
           </p>
           <code>作者 {order.author}</code>
+          {order.balances && (
+            <p>
+              区块 {order.block.toString()} · 发单人余额{' '}
+              {formatUnits(order.balances[0], order.token === token ? 0 : 6)} · 作者余额{' '}
+              {formatUnits(order.balances[1], order.token === token ? 0 : 6)}{' '}
+              {order.token === token ? 'YD' : 'MockUSDC'}
+            </p>
+          )}
           <p>截止时间 {new Date(Number(order.deadline) * 1000).toLocaleString()}</p>
           {order.state === 1 && (
             <button
