@@ -4,3 +4,6 @@ CREATE TABLE IF NOT EXISTS wallet_challenges(
 CREATE TABLE IF NOT EXISTS wallet_sessions(
   id TEXT PRIMARY KEY, origin TEXT NOT NULL, address TEXT NOT NULL, expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS copy_deliveries(
+  task TEXT PRIMARY KEY, lease TEXT NOT NULL, started INTEGER NOT NULL, result TEXT
+);

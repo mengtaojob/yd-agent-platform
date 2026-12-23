@@ -60,6 +60,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
         address: session.address,
         balance: balance.toString(),
         token,
+        copyAuthor: sepoliaWallet && isAddress(process.env.YD_COPY_AUTHOR ?? "") ? getAddress(process.env.YD_COPY_AUTHOR!) : undefined,
         ...(sepoliaWallet && deployment.taskEscrow && isAddress(deployment.taskEscrow) && isAddress(deployment.usd)
           ? { escrow: deployment.taskEscrow, usd: deployment.usd }
           : {}),
