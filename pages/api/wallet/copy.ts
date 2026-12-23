@@ -1,3 +1,4 @@
+import { sessionName } from '../../../packages/storage/session-name'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
@@ -29,7 +30,7 @@ export default async function copy(req: NextApiRequest, res: NextApiResponse) {
   const { one, sql } = sepoliaWalletStore()
   const session = one(
     'SELECT address FROM wallet_sessions WHERE id=? AND origin=? AND expires>?',
-    req.cookies.yd_wallet ?? '',
+    req.cookies[sessionName(host, 'yd_wallet')] ?? '',
     origin,
     Date.now(),
   )

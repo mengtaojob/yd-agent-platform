@@ -1,9 +1,10 @@
+import { sessionName } from '../../packages/storage/session-name'
 import { readFileSync } from 'node:fs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { one, read, tx } from '../../packages/storage/db'
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   const id = String(req.query.id),
-    session = one('SELECT * FROM sessions WHERE id=?', req.cookies.yd || '')
+    session = one('SELECT * FROM sessions WHERE id=?', req.cookies[sessionName(req.headers.host, 'yd')] || '')
   if (
     !session ||
     !/^[0-9a-f]{64}$/.test(id) ||

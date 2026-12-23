@@ -1,3 +1,4 @@
+import { sessionName } from '../../packages/storage/session-name'
 import { trimEvents } from '../../packages/domain/events'
 import { servicePort } from '../../packages/agent-sdk/ports.mjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
@@ -31,11 +32,11 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
             req.headers['content-type']?.startsWith('application/json'),
       '缺少幂等键或方法不符',
     )
-    let sid = req.cookies.yd || ''
+    let sid = req.cookies[sessionName(req.headers.host, 'yd')] || ''
     if (!one('SELECT id FROM sessions WHERE id=?', sid)) {
       sid = randomUUID()
       sql('INSERT INTO sessions(id,user,scene) VALUES(?,?,?)', sid, 'mint', chain ? '本机链' : '快照')
-      res.setHeader('Set-Cookie', 'yd=' + sid + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800')
+      res.setHeader('Set-Cookie', sessionName(req.headers.host, 'yd') + '=' + sid + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800')
     }
     const session = () => one('SELECT * FROM sessions WHERE id=?', sid)!
     check(!op.startsWith('_'))

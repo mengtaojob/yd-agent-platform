@@ -1,3 +1,4 @@
+import { sessionName } from '../../../packages/storage/session-name'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { NextApiRequest, NextApiResponse } from 'next'
@@ -31,8 +32,8 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
   const { one, sql, tx } = sepoliaWallet ? sepoliaWalletStore() : await import('../../../packages/storage/db')
   const origin = 'http://' + host
   const { action } = req.query
-  const sessionId = req.cookies.yd_wallet ?? ''
-  const challengeId = req.cookies.yd_wallet_challenge ?? ''
+  const sessionId = req.cookies[sessionName(host, 'yd_wallet')] ?? ''
+  const challengeId = req.cookies[sessionName(host, 'yd_wallet_challenge')] ?? ''
   if ((action === 'session' || action === 'balance') && req.method === 'GET') {
     const session = one(
       'SELECT address,expires FROM wallet_sessions WHERE id=? AND origin=? AND expires>?',
@@ -91,7 +92,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
       domain: host,
       address: getAddress(address),
       statement: 'Sign in to YD Nexus with this wallet.',
-      uri: origin + (sepoliaWallet ? '/sepolia-wallet' : '/wallet'),
+      uri: origin + (sepoliaWallet ? (req.body.copyOnly === true ? '/tasks?agent=copy' : '/sepolia-wallet') : '/wallet'),
       scheme: 'http',
       version: '1',
       chainId,
@@ -103,7 +104,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
       sql('DELETE FROM wallet_challenges WHERE expires<=? OR (id=? AND origin=?)', now.getTime(), challengeId, origin)
       sql('INSERT INTO wallet_challenges VALUES(?,?,?,?,?)', id, origin, getAddress(address), message, expires.getTime())
     })
-    res.setHeader('Set-Cookie', cookie('yd_wallet_challenge', id, challengeLifetime))
+    res.setHeader('Set-Cookie', cookie(sessionName(host, 'yd_wallet_challenge'), id, challengeLifetime))
     return res.json({ message })
   }
   if (action === 'login') {
@@ -135,8 +136,8 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
     })
     if (!loggedIn) return res.status(401).json({ message: '登录请求已使用或过期。' })
     res.setHeader('Set-Cookie', [
-      cookie('yd_wallet', id, sessionLifetime),
-      cookie('yd_wallet_challenge', '', 0),
+      cookie(sessionName(host, 'yd_wallet'), id, sessionLifetime),
+      cookie(sessionName(host, 'yd_wallet_challenge'), '', 0),
     ])
     return res.json({ address: challenge.address })
   }
@@ -145,7 +146,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
       sql('DELETE FROM wallet_sessions WHERE id=? AND origin=?', sessionId, origin)
       sql('DELETE FROM wallet_challenges WHERE id=? AND origin=?', challengeId, origin)
     })
-    res.setHeader('Set-Cookie', [cookie('yd_wallet', '', 0), cookie('yd_wallet_challenge', '', 0)])
+    res.setHeader('Set-Cookie', [cookie(sessionName(host, 'yd_wallet'), '', 0), cookie(sessionName(host, 'yd_wallet_challenge'), '', 0)])
     return res.json({ address: null })
   }
   return res.status(404).json({ message: '钱包操作不存在。' })

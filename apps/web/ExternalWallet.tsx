@@ -108,7 +108,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
     setBusy(true)
     setNotice('')
     try {
-      const { message } = await walletRequest('challenge', { address, chainId })
+      const { message } = await walletRequest('challenge', { address, chainId, copyOnly })
       if (connectedAt !== connection.current) throw Error('钱包账户或网络已切换，请重新登录。')
       let signature: unknown
       try {
