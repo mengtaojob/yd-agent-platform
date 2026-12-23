@@ -219,7 +219,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
         }
       } catch {
         if (!controller.signal.aborted) {
-          setBalance(undefined)
+          // 保留已核对的合约地址，避免网络抖动卸载正在签名的任务表单。
           setBalanceError('暂时无法读取链上 YD 余额，稍后会自动重试。')
         }
       }
@@ -246,7 +246,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
         </p>
       )}
       {signedIn && <p role="status">钱包已签名登录</p>}
-      {signedIn && balance && balance.address === address && (
+      {signedIn && !balanceError && balance && balance.address === address && (
         <p>链上余额 <strong>{balance.balance} YD</strong> · 区块 {balance.block}</p>
       )}
       {signedIn && balanceError && <p role="status">{balanceError}</p>}
@@ -260,7 +260,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
             转账数量（YD）
             <input required inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </label>
-          <button type="submit" disabled={busy || !balance || balance.address !== address}>在钱包中确认转账</button>
+          <button type="submit" disabled={busy || !!balanceError || !balance || balance.address !== address}>在钱包中确认转账</button>
           {sent?.address === address && sent && <p role="status">交易已提交 <code>{sent.hash}</code></p>}
         </form>
       )}
