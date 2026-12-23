@@ -60,6 +60,9 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
         address: session.address,
         balance: balance.toString(),
         token,
+        ...(sepoliaWallet && deployment.taskEscrow && isAddress(deployment.taskEscrow) && isAddress(deployment.usd)
+          ? { escrow: deployment.taskEscrow, usd: deployment.usd }
+          : {}),
         block: block.number.toString(),
         networkBlock: networkBlock.number.toString(),
         blockHash: networkBlock.hash,

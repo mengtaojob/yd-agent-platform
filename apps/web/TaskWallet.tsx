@@ -1,0 +1,292 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  createPublicClient,
+  createWalletClient,
+  custom,
+  erc20Abi,
+  formatUnits,
+  getAddress,
+  isAddress,
+  parseAbi,
+  parseUnits,
+  zeroAddress,
+  type Address,
+  type Hex,
+} from 'viem'
+import { sepolia } from 'viem/chains'
+
+const abi = parseAbi([
+  'function count(address) view returns (uint256)',
+  'function tasks(address,uint256) view returns (address,uint64,uint8,address,uint256,string)',
+  'function post(uint256,address,address,uint256,uint64,string)',
+  'function accept(uint256)',
+  'function refund(address,uint256)',
+])
+export type TaskNetwork = { escrow: Address; token: Address; usd: Address }
+type Snapshot = TaskNetwork & { address: Address; networkBlock: string; blockHash: Hex }
+type Provider = Parameters<typeof custom>[0]
+
+export function TaskWallet({
+  owner,
+  network,
+  provider,
+  snapshot,
+}: {
+  owner: Address
+  network: TaskNetwork
+  provider: Provider
+  snapshot: () => Promise<Snapshot>
+}) {
+  const { escrow, token, usd } = network
+  const client = useMemo(
+    () => createPublicClient({ chain: sepolia, transport: custom(provider), cacheTime: 0 }),
+    [provider],
+  )
+  const [title, setTitle] = useState('')
+  const [author, setAuthor] = useState('')
+  const [amount, setAmount] = useState('')
+  const [minutes, setMinutes] = useState('60')
+  const [asset, setAsset] = useState('YD')
+  const [selected, setSelected] = useState<bigint>()
+  const [pending, setPending] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [order, setOrder] = useState<{
+    id: bigint
+    count: bigint
+    author: Address
+    deadline: bigint
+    expired: boolean
+    state: number
+    token: Address
+    amount: bigint
+    title: string
+  }>()
+
+  useEffect(() => {
+    if (pending) return
+    let active = true
+    let timer: ReturnType<typeof setTimeout>
+    async function load() {
+      try {
+        const block = await client.getBlock()
+        const contract = { address: escrow, abi, blockNumber: block.number }
+        const count = await client.readContract({ ...contract, functionName: 'count', args: [owner] })
+        const id = selected ?? count
+        if (id > 0n) {
+          const [author, deadline, state, token, amount, title] = await client.readContract({
+            ...contract,
+            functionName: 'tasks',
+            args: [owner, id],
+          })
+          if (active)
+            setOrder({
+              id,
+              count,
+              author,
+              deadline,
+              expired: block.timestamp >= deadline,
+              state,
+              token,
+              amount,
+              title,
+            })
+        } else if (active) setOrder(undefined)
+        if (active) setError('')
+      } catch {
+        if (active) setError('暂时无法读取托管任务，正在重试。')
+      }
+      if (active) timer = setTimeout(load, 8000)
+    }
+    void load()
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [client, escrow, owner, selected, pending])
+
+  async function submit(action: 'post' | 'accept' | 'refund') {
+    setPending(true)
+    setMessage('')
+    try {
+      const wallet = createWalletClient({ account: owner, chain: sepolia, transport: custom(provider) })
+      async function check() {
+        const s = await snapshot()
+        if (
+          s.address !== owner ||
+          s.escrow !== escrow ||
+          s.token !== token ||
+          s.usd !== usd ||
+          (await client.getChainId()) !== sepolia.id ||
+          (await wallet.getAddresses())[0] !== owner ||
+          (await client.getBlock({ blockNumber: BigInt(s.networkBlock) })).hash !== s.blockHash
+        )
+          throw Error('钱包、登录账户或链上部署已变化，请重新连接。')
+      }
+      async function confirm(hash: Hex) {
+        setMessage('等待链上确认 ' + hash)
+        const receipt = await client.waitForTransactionReceipt({ hash, timeout: 180000 })
+        if (receipt.status !== 'success') throw Error('交易未成功，请核对任务状态。')
+        setMessage('链上已确认 ' + hash)
+      }
+      const contract = { address: escrow, abi }
+      await check()
+      if (action === 'post') {
+        if (!isAddress(author) || [owner, escrow, zeroAddress].includes(getAddress(author)))
+          throw Error('请填写有效的其他作者地址。')
+        if (!title.trim() || new TextEncoder().encode(title.trim()).length > 180)
+          throw Error('标题须为 1 至 180 字节。')
+        const yd = asset === 'YD'
+        if (!(yd ? /^\d+$/ : /^\d+(\.\d{1,6})?$/).test(amount))
+          throw Error('YD 只支持整数，MockUSDC 最多六位小数。')
+        const value = parseUnits(amount, yd ? 0 : 6)
+        if (value <= 0n) throw Error('金额必须大于零。')
+        const currency = yd ? token : usd
+        const erc = { address: currency, abi: erc20Abi }
+        if ((await client.readContract({ ...erc, functionName: 'balanceOf', args: [owner] })) < value)
+          throw Error(asset + ' 余额不足。')
+        const id =
+          (await client.readContract({ ...contract, functionName: 'count', args: [owner] })) + 1n
+        if (
+          (await client.readContract({ ...erc, functionName: 'allowance', args: [owner, escrow] })) !==
+          value
+        ) {
+          await confirm(
+            await wallet.writeContract({ ...erc, functionName: 'approve', args: [escrow, value] }),
+          )
+          await check()
+        }
+        await confirm(
+          await wallet.writeContract({
+            ...contract,
+            functionName: 'post',
+            args: [id, author, currency, value, BigInt(minutes) * 60n, title.trim()],
+          }),
+        )
+        setSelected(id)
+        setTitle('')
+        setAmount('')
+      } else if (order) {
+        const hash =
+          action === 'accept'
+            ? await wallet.writeContract({ ...contract, functionName: 'accept', args: [order.id] })
+            : await wallet.writeContract({
+                ...contract,
+                functionName: 'refund',
+                args: [owner, order.id],
+              })
+        await confirm(hash)
+      }
+    } catch (e) {
+      setMessage((old) =>
+        old.startsWith('等待链上确认')
+          ? old + '，请核查钱包记录后再操作。'
+          : e instanceof Error && e.message.length < 100
+            ? e.message
+            : '操作未完成，请检查钱包交易和授权记录。',
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <section className="stack">
+      <h2>定向任务托管</h2>
+      <p>标题会公开上链。先授权本单金额，再确认托管。到期前验收付款，到期后可申请全额退款。</p>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit('post')
+        }}
+      >
+        <label>
+          任务标题
+          <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label>
+          作者钱包地址
+          <input required value={author} onChange={(e) => setAuthor(e.target.value.trim())} />
+        </label>
+        <div className="row">
+          <label>
+            支付币种
+            <select value={asset} onChange={(e) => setAsset(e.target.value)}>
+              <option>YD</option>
+              <option>MockUSDC</option>
+            </select>
+          </label>
+          <label>
+            托管金额
+            <input
+              required
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </label>
+          <label>
+            验收期限（分钟）
+            <input
+              required
+              type="number"
+              min="1"
+              max="43200"
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+            />
+          </label>
+        </div>
+        <button disabled={pending} type="submit">
+          发单并托管
+        </button>
+      </form>
+      {message && (
+        <p role="status" style={{ overflowWrap: 'anywhere' }}>
+          {message}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {order && (
+        <div className="card stack">
+          <h3>
+            我的任务 #{order.id.toString()} · {order.title}
+          </h3>
+          <p>
+            {formatUnits(order.amount, order.token === token ? 0 : 6)}{' '}
+            {order.token === token ? 'YD' : 'MockUSDC'} ·{' '}
+            {['', '托管中', '已付款', '已退款'][order.state]}
+          </p>
+          <code>作者 {order.author}</code>
+          <p>截止时间 {new Date(Number(order.deadline) * 1000).toLocaleString()}</p>
+          {order.state === 1 && (
+            <button
+              type="button"
+              disabled={pending || !!error}
+              onClick={() => void submit(order.expired ? 'refund' : 'accept')}
+            >
+              {order.expired ? '超时退款' : '验收并付款'}
+            </button>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              disabled={pending || order.id <= 1n}
+              onClick={() => setSelected(order.id - 1n)}
+            >
+              上一单
+            </button>
+            <button
+              type="button"
+              disabled={pending || order.id >= order.count}
+              onClick={() => setSelected(order.id + 1n)}
+            >
+              下一单
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

@@ -1,3 +1,4 @@
+import { TaskWallet, type TaskNetwork } from './TaskWallet'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { encodeFunctionData, getAddress, isAddress, numberToHex, parseAbi, stringToHex, zeroAddress, type Address } from 'viem'
 import { foundry } from 'viem/chains'
@@ -34,7 +35,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [session, setSession] = useState<Address>()
-  const [balance, setBalance] = useState<{ address: Address; balance: string; block: string }>()
+  const [balance, setBalance] = useState<{ address: Address; balance: string; block: string } & Partial<TaskNetwork>>()
   const [balanceError, setBalanceError] = useState('')
   const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
@@ -262,6 +263,11 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
           <button type="submit" disabled={busy || !balance || balance.address !== address}>在钱包中确认转账</button>
           {sent?.address === address && sent && <p role="status">交易已提交 <code>{sent.hash}</code></p>}
         </form>
+      )}
+      {signedIn && balance?.address === address && address && balance?.escrow && balance.usd && balance.token && (
+        <TaskWallet key={address + balance.escrow} owner={address}
+          network={{ escrow: balance.escrow, usd: balance.usd, token: balance.token }}
+          provider={injectedWallet()!} snapshot={() => walletRequest('balance')} />
       )}
       {session && !signedIn && <p>当前连接和已登录的钱包会话不一致。</p>}
       <div className="row">
