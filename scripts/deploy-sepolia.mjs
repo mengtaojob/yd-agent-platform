@@ -59,26 +59,42 @@ async function deploy(step, contract, args) {
   assert(receipt.contractAddress && await client.getCode({ address: receipt.contractAddress }), step + ' 缺少合约代码')
   return getAddress(receipt.contractAddress)
 }
-const usd = await deploy('MockUSDC', newToken, ['MockUSDC', 6, 1000000000000n])
-const yd = await deploy('YD', newToken, ['YD', 0, 1000000n])
-const nexus = await deploy('Nexus', contracts.Nexus, [usd, yd, 100000000n])
-const readNexus = (functionName) => client.readContract({ address: nexus, abi: contracts.Nexus.abi, functionName })
-const vault = await readNexus('vault')
-assert(await client.getCode({ address: vault }), '金库未部署')
-assert.equal(await readNexus('scheduler'), account.address)
-assert.equal(await readNexus('usd'), usd)
-assert.equal(await readNexus('yd'), yd)
-const tokenTransfer = (address, amount) => wallet.writeContract({
-  address, abi: newToken.abi, functionName: 'transfer', args: [nexus, amount],
-})
-await confirm('fundYD', () => tokenTransfer(yd, 100500n))
-await confirm('fundMockUSDC', () => tokenTransfer(usd, 100000000n))
-const tokenRead = (address, functionName, args = []) =>
-  client.readContract({ address, abi: tokenInfo, functionName, args })
-assert.equal(await tokenRead(yd, 'totalSupply'), 1000000n)
-assert.equal(await tokenRead(yd, 'decimals'), 0)
-assert.equal(await tokenRead(yd, 'balanceOf', [nexus]), await readNexus('rewards') + await readNexus('dao'))
-assert.equal(await tokenRead(usd, 'balanceOf', [nexus]), await readNexus('yieldReserve'))
-Object.assign(deployment, { usd, yd, nexus, vault, ready: true })
-persist()
-console.log(rehearsal ? '独立本机演练部署完成' : 'Sepolia 部署完成', { usd, yd, nexus, vault })
+if (process.argv.includes('--tasks-only')) {
+  const { yd, usd, nexus } = deployment
+  assert(deployment.ready && yd && usd && nexus, '请先提供已完成的核心部署清单')
+  for (const [functionName, address] of [['yd', yd], ['usd', usd]]) {
+    assert.equal(await client.readContract({ address: nexus, abi: contracts.Nexus.abi, functionName }), address)
+  }
+  const escrow = compile((await import('solc')).default, 'TaskEscrow.sol').TaskEscrow
+  const taskEscrow = await deploy('TaskEscrow', escrow, [yd, usd])
+  for (const [functionName, address] of [['yd', yd], ['usd', usd]]) {
+    assert.equal(await client.readContract({ address: taskEscrow, abi: escrow.abi, functionName }), address)
+  }
+  deployment.taskEscrow = taskEscrow
+  persist()
+  console.log('任务托管已部署并核对资产', taskEscrow)
+} else {
+  const usd = await deploy('MockUSDC', newToken, ['MockUSDC', 6, 1000000000000n])
+  const yd = await deploy('YD', newToken, ['YD', 0, 1000000n])
+  const nexus = await deploy('Nexus', contracts.Nexus, [usd, yd, 100000000n])
+  const readNexus = (functionName) => client.readContract({ address: nexus, abi: contracts.Nexus.abi, functionName })
+  const vault = await readNexus('vault')
+  assert(await client.getCode({ address: vault }), '金库未部署')
+  assert.equal(await readNexus('scheduler'), account.address)
+  assert.equal(await readNexus('usd'), usd)
+  assert.equal(await readNexus('yd'), yd)
+  const tokenTransfer = (address, amount) => wallet.writeContract({
+    address, abi: newToken.abi, functionName: 'transfer', args: [nexus, amount],
+  })
+  await confirm('fundYD', () => tokenTransfer(yd, 100500n))
+  await confirm('fundMockUSDC', () => tokenTransfer(usd, 100000000n))
+  const tokenRead = (address, functionName, args = []) =>
+    client.readContract({ address, abi: tokenInfo, functionName, args })
+  assert.equal(await tokenRead(yd, 'totalSupply'), 1000000n)
+  assert.equal(await tokenRead(yd, 'decimals'), 0)
+  assert.equal(await tokenRead(yd, 'balanceOf', [nexus]), await readNexus('rewards') + await readNexus('dao'))
+  assert.equal(await tokenRead(usd, 'balanceOf', [nexus]), await readNexus('yieldReserve'))
+  Object.assign(deployment, { usd, yd, nexus, vault, ready: true })
+  persist()
+  console.log(rehearsal ? '独立本机演练部署完成' : 'Sepolia 部署完成', { usd, yd, nexus, vault })
+}
