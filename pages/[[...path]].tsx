@@ -16,7 +16,17 @@ const nav = [
   ['/dao', 'DAO'],
   ['/community', '社区'],
 ]
-export default function Home() {
+export async function getServerSideProps() {
+  const { isAddress, zeroAddress } = await import('viem')
+  const author = process.env.YD_COPY_AUTHOR
+  const enabled = process.env.YD_WALLET_NETWORK === 'sepolia' && author && isAddress(author) && author !== zeroAddress
+  const copyNetwork = enabled
+    ? process.env.YD_SEPOLIA_REHEARSAL === 'yes' ? '独立 Anvil 演练' : 'Sepolia 测试网'
+    : ''
+  return { props: { copyNetwork } }
+}
+
+export default function Home({ copyNetwork }: { copyNetwork: string }) {
   const [s, set] = useState<State>(),
     [path, route] = useState('/'),
     [modal, open] = useState<Row>(),
@@ -167,7 +177,7 @@ export default function Home() {
         {s.confirming && <div className="info">本机链交易等待确认，完成后自动更新</div>}
         {offline && <div className="well warn">与本机服务断开，正在恢复…</div>}
         <div key={path + s.me + s.generation} className="stack">
-          {!area ? <Market /> : area === 'tasks' ? <Tasks /> : <Extras />}
+          {!area ? <Market copyNetwork={copyNetwork} /> : area === 'tasks' ? <Tasks copyNetwork={copyNetwork} /> : <Extras />}
         </div>
       </main>
       {modal && modal.user === s.me && modal?.generation === s.generation && (

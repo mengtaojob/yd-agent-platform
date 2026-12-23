@@ -1,12 +1,16 @@
 import { Grid2X2, List, Plus, ArrowRight } from 'lucide-react'
 import { media, U, cats, money, tags, names, type Agent } from '../../packages/domain/model'
 import { Link, SearchBox, Tabs, useFilters, useUI } from './ui'
-export function Market() {
+export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
   const { s, show, act } = useUI(),
     init = { q: '', cat: '全部', free: false, required: '', max: '', sort: '综合排序', list: false }
   const [f, set] = useFilters('market-v2:' + s.generation + ':' + s.me, init)
   const required = tags(f.required)
   const active = f.q || f.cat !== '全部' || f.free || required.length > 0 || f.max !== ''
+  const copyTags = ['文案', 'ai', '中文', '海报', '品牌', 'qwen', 'yd']
+  const showCopy = !!copyNetwork && !f.free && f.max === '' && ['全部', '文案'].includes(f.cat) &&
+    required.every((x) => copyTags.includes(x)) &&
+    tags(f.q).every((x) => ('ai 文案 agent 中文海报 品牌短文 qwen 1 yd ' + copyNetwork.toLowerCase()).includes(x))
   const promoted = (a: Agent) => (a.promotedUntil ?? 0) > s.now
   const list = s.agents.filter(
     (a) =>
@@ -126,7 +130,7 @@ export function Market() {
         <div className="between">
           <h2>
             {f.sort === '综合排序' && !active ? '推荐智能体' : '智能体'}{' '}
-            <span className="tag">{list.length}</span>
+            <span className="tag">{list.length + Number(showCopy)}</span>
           </h2>
           <div className="tools">
             <label>
@@ -155,7 +159,19 @@ export function Market() {
             </button>
           </div>
         </div>
-        {!list.length && <div className="empty">没有符合条件的智能体，请放宽标签或价格限制。</div>}
+        {showCopy && (
+          <article className="card between">
+            <div className="stack tight">
+              <div className="row">
+                <h3>AI 文案 Agent</h3>
+                <span className="tag">{copyNetwork}</span>
+              </div>
+              <p>中文海报、品牌短文 · 本机 Qwen 生成，验收后向作者付款。</p>
+            </div>
+            <Link to="/tasks?agent=copy" cls="btn primary">下单写文案 · 1 YD</Link>
+          </article>
+        )}
+        {!showCopy && !list.length && <div className="empty">没有符合条件的智能体，请放宽标签或价格限制。</div>}
         <div className={f.list ? 'stack list' : 'grid'}>
           {list.map((a) => (
             <article key={a.id} className="card agent">

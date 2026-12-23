@@ -1,3 +1,5 @@
+import { sepolia } from 'viem/chains'
+import { ExternalWallet } from './ExternalWallet'
 import { baseline } from '../../packages/domain/policy'
 import { useState } from 'react'
 import {
@@ -216,10 +218,25 @@ function Overview({ t }: { t: Task }) {
     </small>
   )
 }
-function Hall() {
+function Hall({ copyNetwork }: { copyNetwork: string }) {
   const { s, show, path } = useUI(),
     init = { q: '', cat: '全部分类', status: '全部', mine: path.includes('mine=1'), sort: '最新发布' }
   const [f, set] = useFilters('hall' + path + s.me + s.scene + s.generation, init)
+  const copyTab = copyNetwork && new URLSearchParams(path.split('?')[1]).get('agent') === 'copy'
+  if (copyTab) return (
+    <>
+      <div className="between">
+        <h1>任务大厅</h1>
+        <Link to="/tasks">返回全部任务</Link>
+      </div>
+      <div className="row">
+        <h2>我的 YD 文案任务</h2>
+        <span className="tag">{copyNetwork}</span>
+      </div>
+      <p>订单跟随签名钱包。托管后由本机 Qwen 生成文案，查看成稿再确认付款。请勿填写隐私信息。</p>
+      <ExternalWallet networkId={sepolia.id} networkName={copyNetwork} copyOnly />
+    </>
+  )
   const all = s.tasks.filter(
     (t) =>
       (f.mine ? t.owner === s.me : t.public) &&
@@ -239,6 +256,7 @@ function Hall() {
     <>
       <div className="between">
         <h1>任务大厅</h1>
+        {copyNetwork && <Link to="/tasks?agent=copy">我的 YD 文案任务</Link>}
         <Link to="/tasks/new" cls="btn primary">
           发布任务
         </Link>
@@ -342,7 +360,7 @@ function Hall() {
     </>
   )
 }
-export function Tasks() {
+export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
   const { s, id, view, act, show, busy, go, toast, u } = useUI(),
     [choice, choose] = useState(''),
     [reason, setReason] = useState(''),
@@ -350,7 +368,7 @@ export function Tasks() {
     [stars, rate] = useState('5'),
     [satisfaction, satisfy] = useState('满意'),
     [filter, select] = useState('全部')
-  if (!id) return <Hall />
+  if (!id) return <Hall copyNetwork={copyNetwork} />
   if (id === 'new') return <Editor />
   const t = s.tasks.find((x) => x.id === id)
   if (!t) return <Link to="/tasks">任务不存在或无权查看，返回大厅</Link>
