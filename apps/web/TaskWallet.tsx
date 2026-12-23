@@ -32,7 +32,9 @@ export function TaskWallet({
   network,
   provider,
   snapshot,
+  copyOnly = false,
 }: {
+  copyOnly?: boolean
   owner: Address
   network: TaskNetwork
   provider: Provider
@@ -43,10 +45,10 @@ export function TaskWallet({
     () => createPublicClient({ chain: sepolia, transport: custom(provider), cacheTime: 0 }),
     [provider],
   )
-  const [copy, setCopy] = useState(false)
+  const [copy, setCopy] = useState(copyOnly)
   const [title, setTitle] = useState('')
-  const [author, setAuthor] = useState('')
-  const [amount, setAmount] = useState('')
+  const [author, setAuthor] = useState(copyOnly ? network.copyAuthor ?? '' : '')
+  const [amount, setAmount] = useState(copyOnly ? '1' : '')
   const [minutes, setMinutes] = useState('60')
   const [asset, setAsset] = useState('YD')
   const [selected, setSelected] = useState<bigint>()
@@ -259,7 +261,7 @@ export function TaskWallet({
 
   return (
     <section className="stack">
-      <h2>定向任务托管</h2>
+      <h2>{copyOnly ? 'AI 文案 Agent · 1 YD' : '定向任务托管'}</h2>
       <p>标题会公开上链。先授权本单金额，再确认托管。到期前验收付款，到期后可申请全额退款。</p>
       <form
         className="stack"
@@ -268,7 +270,7 @@ export function TaskWallet({
           void submit('post')
         }}
       >
-        {network.copyAuthor && (
+        {!copyOnly && network.copyAuthor && (
           <button
             type="button"
             disabled={pending}
@@ -327,7 +329,7 @@ export function TaskWallet({
           </label>
         </div>
         <button disabled={pending} type="submit">
-          发单并托管
+          {copyOnly ? '用 1 YD 下单托管' : '发单并托管'}
         </button>
       </form>
       {message && (
@@ -338,6 +340,7 @@ export function TaskWallet({
       {error && <p role="alert">{error}</p>}
       {order && (
         <div className="card stack">
+          {copyOnly && !copyId && <p>这笔普通订单可在独立钱包页处理。可用上一单、下一单查找文案。</p>}
           <h3>
             我的任务 #{order.id.toString()} · {order.title}
           </h3>
@@ -378,7 +381,7 @@ export function TaskWallet({
               )}
             </section>
           )}
-          {order.state === 1 && (
+          {order.state === 1 && (!copyOnly || copyId) && (
             <button
               type="button"
               disabled={pending || !!error || (!!copyId && !delivered && !order.expired)}

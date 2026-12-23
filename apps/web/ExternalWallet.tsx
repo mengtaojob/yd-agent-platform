@@ -26,7 +26,8 @@ async function walletRequest(action: string, data?: object) {
   return result
 }
 
-export function ExternalWallet({ networkId = foundry.id, networkName = '本地网络' }: {
+export function ExternalWallet({ networkId = foundry.id, networkName = '本地网络', copyOnly = false }: {
+  copyOnly?: boolean
   networkId?: number
   networkName?: string
 }) {
@@ -236,7 +237,8 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
 
   return (
     <section className="card stack">
-      <h2>外部钱包</h2>
+      <h2>{copyOnly ? '文案订单 · ' + networkName : '外部钱包'}</h2>
+      {copyOnly && !signedIn && <p>连接发单钱包并签名登录，即可下单或查看该地址的交付记录。</p>}
       {address && <code>{address}</code>}
       {address && (
         <p>
@@ -250,7 +252,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
         <p>链上余额 <strong>{balance.balance} YD</strong> · 区块 {balance.block}</p>
       )}
       {signedIn && balanceError && <p role="status">{balanceError}</p>}
-      {signedIn && (
+      {signedIn && !copyOnly && (
         <form className="stack" onSubmit={(event) => { event.preventDefault(); void sendYD() }}>
           <label>
             外部收款地址
@@ -265,7 +267,8 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
         </form>
       )}
       {signedIn && balance?.address === address && address && balance?.escrow && balance.usd && balance.token && (
-        <TaskWallet key={address + balance.escrow} owner={address}
+        copyOnly && !balance.copyAuthor ? <p role="alert">当前未配置文案作者，暂停下单。</p> :
+        <TaskWallet copyOnly={copyOnly} key={address + balance.escrow} owner={address}
           network={{ escrow: balance.escrow, usd: balance.usd, token: balance.token, copyAuthor: balance.copyAuthor }}
           provider={injectedWallet()!} snapshot={() => walletRequest('balance')} />
       )}
