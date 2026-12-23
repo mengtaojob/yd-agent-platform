@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 
-export function compile(solc) {
-  const source = readFileSync('contracts/Nexus.sol', 'utf8')
+export function compile(solc, filename = 'Nexus.sol') {
+  const source = readFileSync('contracts/' + filename, 'utf8')
   const output = JSON.parse(
     solc.compile(
       JSON.stringify({
         language: 'Solidity',
-        sources: { 'Nexus.sol': { content: source } },
+        sources: { [filename]: { content: source } },
         settings: {
           optimizer: { enabled: true, runs: 200 },
           evmVersion: 'cancun',
@@ -18,5 +18,5 @@ export function compile(solc) {
   )
   if (output.errors?.some((e) => e.severity === 'error'))
     throw Error(output.errors.map((e) => e.formattedMessage).join('\n'))
-  return output.contracts['Nexus.sol']
+  return output.contracts[filename]
 }
