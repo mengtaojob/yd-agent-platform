@@ -16,6 +16,8 @@ import { sepoliaConfig } from '../packages/storage/sepolia.mjs'
 
 // --retry 需配合独立演练服务的首次模型故障注入（scripts/fail-first-copy.cjs）。
 const retry = process.argv.includes('--retry')
+// --history 复用同一独立演练链上前两轮（--retry 和默认模式）的交付记录。
+const history = process.argv.includes('--history')
 const cfg = sepoliaConfig()
 assert(cfg.rehearsal && process.env.YD_ISOLATED === 'yes', '仅允许独立 Anvil 演练')
 const transport = http(cfg.rpcUrl)
@@ -87,7 +89,30 @@ try {
   await click('任务大厅', 'link')
   await click('我的 YD 文案任务', 'link')
   await page.getByText(copy, { exact: true }).waitFor()
-  if (retry) {
+  if (history) {
+    const list = page.getByRole('region', { name: '文案订单历史' })
+    const entries = []
+    for (const state of ['待验收', '已付款', '已退款']) {
+      const button = list.getByRole('button', { name: new RegExp(state + '$') }).first()
+      const label = await button.innerText()
+      const id = label.match(/^#(\d+)/)[1]
+      await button.click()
+      await page.getByRole('heading', { name: new RegExp('我的任务 #' + id + ' ·') }).waitFor()
+      await page.getByText('本机模型 qwen3.5:4b').waitFor()
+      entries.push({ label, id, text: await output.innerText() })
+    }
+    await click('退出钱包登录')
+    await list.waitFor({ state: 'hidden' })
+    await page.reload()
+    await click('签名登录')
+    for (const { label, id, text } of entries) {
+      await list.getByRole('button', { name: label, exact: true }).click()
+      await page.getByRole('heading', { name: new RegExp('我的任务 #' + id + ' ·') }).waitFor()
+      await page.getByText(text, { exact: true }).waitFor()
+    }
+    assert.equal(await rpc.getTransactionCount({ address: deployer }), nonce)
+    console.log('PASS 同钱包重新签名后恢复三种状态与原有交付全文', entries.map(({label}) => label))
+  } else if (retry) {
     assert.equal(await rpc.getTransactionCount({ address: deployer }), nonce)
     assert.deepEqual(await balances(), [start - 1n, earned, locked + 1n])
     const id = (await page.getByRole('heading', { name: /我的任务 #/ }).innerText()).match(/#(\d+)/)[1]
