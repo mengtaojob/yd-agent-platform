@@ -27,6 +27,19 @@ export type TaskNetwork = { copyAuthor?: Address; escrow: Address; token: Addres
 type Snapshot = TaskNetwork & { address: Address; networkBlock: string; blockHash: Hex }
 type Provider = Parameters<typeof custom>[0]
 
+type Order = {
+  id: bigint
+  author: Address
+  deadline: bigint
+  expired: boolean
+  state: number
+  token: Address
+  amount: bigint
+  title: string
+}
+
+const historyPageSize = 10
+
 export function TaskWallet({
   owner,
   network,
@@ -55,19 +68,10 @@ export function TaskWallet({
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [order, setOrder] = useState<{
-    id: bigint
-    count: bigint
-    author: Address
-    deadline: bigint
-    expired: boolean
-    state: number
-    token: Address
-    amount: bigint
-    title: string
-    block: bigint
-    balances?: bigint[]
-  }>()
+  const [order, setOrder] = useState<Order & { count: bigint; block: bigint; balances?: bigint[] }>()
+  const [historyOffset, setHistoryOffset] = useState(0n)
+  const [history, setHistory] = useState<{ orders: Order[]; hasOlder: boolean }>()
+  const copyAuthor = network.copyAuthor
 
   useEffect(() => {
     if (pending) return
@@ -78,13 +82,31 @@ export function TaskWallet({
         const block = await client.getBlock()
         const contract = { address: escrow, abi, blockNumber: block.number }
         const count = await client.readContract({ ...contract, functionName: 'count', args: [owner] })
-        const id = selected ?? count
-        if (id > 0n) {
+        async function readOrder(id: bigint): Promise<Order> {
           const [author, deadline, state, token, amount, title] = await client.readContract({
             ...contract,
             functionName: 'tasks',
             args: [owner, id],
           })
+          return { id, author, deadline, state, token, amount, title, expired: block.timestamp >= deadline }
+        }
+        let current: Order | undefined
+        if (copyOnly) {
+          const top = count - historyOffset
+          const size = top > 0n ? Number(top > BigInt(historyPageSize) ? BigInt(historyPageSize) : top) : 0
+          const tasks = await Promise.all(Array.from({ length: size }, (_, i) => readOrder(top - BigInt(i))))
+          const orders = tasks.filter(task =>
+            task.state !== 0 && task.author === copyAuthor && task.token === token &&
+            task.amount === 1n && task.title.startsWith(copyPrefix),
+          )
+          if (active) setHistory({ orders, hasOlder: top > BigInt(historyPageSize) })
+          current = orders.find(task => task.id === selected) ?? orders[0]
+        } else {
+          const id = selected ?? count
+          if (id > 0n) current = await readOrder(id)
+        }
+        if (current) {
+          const { author, token } = current
           // 用同一区块的余额和任务状态对账。余额 RPC 故障不能阻止退款。
           const balances = await Promise.all(
             [owner, author].map((account) =>
@@ -101,15 +123,8 @@ export function TaskWallet({
             setOrder({
               block: block.number,
               balances,
-              id,
+              ...current,
               count,
-              author,
-              deadline,
-              expired: block.timestamp >= deadline,
-              state,
-              token,
-              amount,
-              title,
             })
         } else if (active) setOrder(undefined)
         if (active) setError('')
@@ -123,7 +138,7 @@ export function TaskWallet({
       active = false
       clearTimeout(timer)
     }
-  }, [client, escrow, owner, selected, pending])
+  }, [client, escrow, owner, selected, pending, copyOnly, copyAuthor, token, historyOffset])
 
   const copyId =
     order &&
@@ -236,6 +251,7 @@ export function TaskWallet({
             args: [id, author, currency, value, BigInt(minutes) * 60n, taskTitle],
           }),
         )
+        setHistoryOffset(0n)
         setSelected(id)
         setTitle('')
         if (!copy) setAmount('')
@@ -344,9 +360,53 @@ export function TaskWallet({
         </p>
       )}
       {error && <p role="alert">{error}</p>}
+      {copyOnly && (
+        <section className="card stack" aria-label="文案订单历史">
+          <h3>文案订单历史</h3>
+          {!history ? (
+            <p role="status">正在读取链上订单…</p>
+          ) : (
+            <>
+              {history.orders.length === 0 && <p>本页没有 YD 文案订单。</p>}
+              {history.orders.map(task => (
+                <button
+                  key={task.id.toString()}
+                  type="button"
+                  aria-pressed={order?.id === task.id}
+                  disabled={pending}
+                  onClick={() => {
+                    if (order?.id === task.id) return
+                    setOrder(undefined)
+                    setFailure('')
+                    setSelected(task.id)
+                  }}
+                >
+                  #{task.id.toString()} · {task.title.slice(copyPrefix.length)} ·{' '}
+                  {task.state === 1 ? (task.expired ? '待退款' : '待验收') : task.state === 2 ? '已付款' : '已退款'}
+                </button>
+              ))}
+              {(historyOffset > 0n || history.hasOlder) && (
+                <div className="row">
+                  <button type="button" disabled={pending || historyOffset === 0n} onClick={() => {
+                    setOrder(undefined)
+                    setHistory(undefined)
+                    setSelected(undefined)
+                    setHistoryOffset(historyOffset - BigInt(historyPageSize))
+                  }}>较新订单</button>
+                  <button type="button" disabled={pending || !history.hasOlder} onClick={() => {
+                    setOrder(undefined)
+                    setHistory(undefined)
+                    setSelected(undefined)
+                    setHistoryOffset(historyOffset + BigInt(historyPageSize))
+                  }}>较早订单</button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
       {order && (
         <div className="card stack">
-          {copyOnly && !copyId && <p>这笔普通订单可在独立钱包页处理。可用上一单、下一单查找文案。</p>}
           <h3>
             我的任务 #{order.id.toString()} · {order.title}
           </h3>
@@ -404,7 +464,7 @@ export function TaskWallet({
               {order.expired ? '超时退款' : '验收并付款'}
             </button>
           )}
-          <div className="row">
+          {!copyOnly && <div className="row">
             <button
               type="button"
               disabled={pending || order.id <= 1n}
@@ -419,7 +479,7 @@ export function TaskWallet({
             >
               下一单
             </button>
-          </div>
+          </div>}
         </div>
       )}
     </section>
