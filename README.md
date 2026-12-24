@@ -40,6 +40,22 @@ YD_TEST_BUILD=yes npm run build
 node --env-file=.local/deployer.env scripts/platform-escrow.mjs
 ```
 
+### Sepolia 兑换
+
+在 [钱包 → Sepolia 兑换](http://127.0.0.1:3000/wallet/swap) 使用已登录的 MetaMask。先选「YD → MockUSDC」、输入 4，获取报价后确认兑换。再选「MockUSDC → YD」、输入 2，获取报价后确认反向兑换。MetaMask 可能先弹出本次限额授权，再弹出兑换交易。每次完成后页面显示实际到账、余额和区块浏览器回执。
+
+兑换使用现有 Sepolia YD 和 MockUSDC 的 [Uniswap v3 0.3% 池](https://sepolia.etherscan.io/address/0x56832B031BB0f91079831bA588F9e6579B3f57F8)。YD 使用整数，MockUSDC 最多六位小数。发起交易的钱包需要 Sepolia ETH 支付 Gas。报价会自动带入最低到账量和链上截止时间。
+
+专用测试账号的复测命令：
+
+```bash
+node --env-file=.local/deployer.env --import tsx scripts/seed-sepolia-swap.mjs
+YD_TEST_BUILD=yes npm run build
+node --env-file=.local/deployer.env --import tsx scripts/test-sepolia-swap.mjs
+```
+
+建池脚本复用已有流动性。若池尚未启用，使用部署清单指定的 Sepolia 测试账户建池并添入两种测试代币。部署签名配置无需传给网页进程。
+
 ### 独立演示
 
 推荐使用已验证的 macOS arm64、Node.js 22.23.5、npm 10 和 Google Chrome。首次安装需要联网。短片依赖 macOS 自带的 say。项目依赖已包含 ffmpeg、Anvil、solc 和 SQLite 接口。无需配置真实钱包、付费模型或外部数据库。

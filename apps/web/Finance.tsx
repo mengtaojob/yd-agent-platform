@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { type Row, money, bj, userName, dest } from '../../packages/domain/model'
 import { Link, useUI, SearchBox, Tabs, Badge } from './ui'
 import { ExternalWallet } from './ExternalWallet'
+import { SepoliaSwap } from './SepoliaSwap'
 export function Finance() {
   const { s, u, act, show, path, id, view } = useUI(),
     [hide, toggle] = useState(false),
@@ -21,6 +22,7 @@ export function Finance() {
   const links = (
     <div className="row">
       <Link to="/wallet">钱包概览</Link>
+      {s.walletAuth && <Link to="/wallet/swap">Sepolia 兑换</Link>}
       <Link to="/wallet/assets">多资产与角色</Link>
       <Link to="/wallet/rewards">YD 激励</Link>
       <Link to="/bills">全部账单</Link>
@@ -97,6 +99,7 @@ export function Finance() {
       {!records.length && <p>暂无匹配记录</p>}
     </div>
   )
+  if (path === '/wallet/swap' && s.walletAuth) return <SepoliaSwap />
   if (path === '/bills')
     return (
       <>
