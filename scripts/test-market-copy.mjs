@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { createWalletClient, createPublicClient, http, hexToString, erc20Abi, getAddress } from 'viem'
+import {
+  createWalletClient,
+  createPublicClient,
+  http,
+  parseAbi,
+  hexToString,
+  erc20Abi,
+  getAddress,
+} from 'viem'
 import { sepolia } from 'viem/chains'
 import { privateKeyToAccount } from 'viem/accounts'
 import { sepoliaConfig } from '../packages/storage/sepolia.mjs'
 
+// --retry 需配合独立演练服务的首次模型故障注入（scripts/fail-first-copy.cjs）。
+const retry = process.argv.includes('--retry')
 const cfg = sepoliaConfig()
 assert(cfg.rehearsal && process.env.YD_ISOLATED === 'yes', '仅允许独立 Anvil 演练')
 const transport = http(cfg.rpcUrl)
@@ -33,9 +43,7 @@ try {
     if (['eth_accounts', 'eth_requestAccounts'].includes(method)) return [account.address]
     if (method === 'personal_sign') {
       const message = hexToString(params[0])
-      assert(
-        message.includes(origin + '/tasks?agent=copy'),
-      )
+      assert(message.includes(origin + '/tasks?agent=copy'))
       return account.signMessage({ message })
     }
     if (method === 'eth_sendTransaction') {
@@ -56,10 +64,17 @@ try {
   await page.getByRole('heading', { name: '我的 YD 文案任务' }).waitFor()
   await click('签名登录')
   await page.getByLabel('文案需求').fill('给社区面包店写一段清晨出炉的海报文案，不虚构优惠。')
+  if (retry) await page.getByLabel('验收期限').fill('1')
   await click('用 1 YD 下单托管')
   const status = (state) => page.getByText('1 YD · ' + state, { exact: true }).waitFor()
   await status('托管中')
   assert.deepEqual(await balances(), [start - 1n, earned, locked + 1n])
+  const nonce = await rpc.getTransactionCount({ address: deployer })
+  if (retry) {
+    await page.getByText(/本地模型执行失败/).waitFor()
+    assert(await page.getByRole('button', { name: '验收并付款' }).isDisabled())
+    await click('重试交付')
+  }
   await page.getByText('本机模型 qwen3.5:4b').waitFor({ timeout: 120000 })
   const output = page
     .locator('section')
@@ -72,14 +87,50 @@ try {
   await click('任务大厅', 'link')
   await click('我的 YD 文案任务', 'link')
   await page.getByText(copy, { exact: true }).waitFor()
-  await click('验收并付款')
-  await status('已付款')
-  assert.deepEqual(await balances(), [start - 1n, earned + 1n, locked])
-  await page.reload()
-  await status('已付款')
-  await page.getByText(copy, { exact: true }).waitFor()
-  assert.equal(await page.getByRole('button', { name: '验收并付款' }).count(), 0)
-  console.log('PASS 市场选择、任务大厅托管、交付、回访验收、作者到账与刷新恢复', await balances())
+  if (retry) {
+    assert.equal(await rpc.getTransactionCount({ address: deployer }), nonce)
+    assert.deepEqual(await balances(), [start - 1n, earned, locked + 1n])
+    const id = (await page.getByRole('heading', { name: /我的任务 #/ }).innerText()).match(/#(\d+)/)[1]
+    const expectBalances = (amount) =>
+      page.getByText(`发单人余额 ${amount} · 作者余额 ${earned} YD`).waitFor()
+    await expectBalances(start - 1n)
+    await rpc.request({ method: 'evm_increaseTime', params: [61] })
+    await rpc.request({ method: 'evm_mine' })
+    await click('超时退款')
+    await status('已退款')
+    await expectBalances(start)
+    assert.deepEqual(await balances(), [start, earned, locked])
+    assert.equal(await rpc.getTransactionCount({ address: deployer }), nonce + 1)
+    for (const [functionName, args, reason] of [
+      ['refund', [deployer, BigInt(id)], /not refundable/],
+      ['accept', [BigInt(id)], /not payable/],
+    ]) {
+      await assert.rejects(
+        rpc.simulateContract({
+          address: taskEscrow,
+          account,
+          abi: parseAbi(['function refund(address,uint256)', 'function accept(uint256)']),
+          functionName,
+          args,
+        }),
+        reason,
+      )
+    }
+    await page.reload()
+    await status('已退款')
+    await page.getByText(copy, { exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: /超时退款|重试交付|验收并付款/ }).count(), 0)
+    console.log('PASS 原单重试、余额同步、超时退款和防重复结算', await balances())
+  } else {
+    await click('验收并付款')
+    await status('已付款')
+    assert.deepEqual(await balances(), [start - 1n, earned + 1n, locked])
+    await page.reload()
+    await status('已付款')
+    await page.getByText(copy, { exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: '验收并付款' }).count(), 0)
+    console.log('PASS 市场选择、任务大厅托管、交付、回访验收、作者到账与刷新恢复', await balances())
+  }
 } finally {
   await browser.close()
 }
