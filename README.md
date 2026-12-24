@@ -4,6 +4,12 @@
 
 [最新逐项复核](docs/16-逐项复核与修复.md) · [五分钟演示](docs/13-现场演示流程.md) · [实测报告](docs/12-测试与验收报告.md) · [答辩稿](docs/14-项目答辩与技术亮点.md) · [需求与实现对照](docs/15-开发进度与待办事项.md)
 
+## 总业务流程图
+
+[查看总业务流程图](docs/yd-nexus-business-flow.png) · [浏览器版 HTML](docs/yd-nexus-business-flow.html)（下载后打开）
+
+图中按序号标出钱包登录、Sepolia 定向任务、结算、兑换、Aave 存取和独立演示流程。
+
 ## 漫画架构全景图
 
 [查看高清长图](docs/atlas/yd-nexus.png) · [单页 PDF](docs/atlas/yd-nexus.pdf) · [绘图源码](scripts/atlas.mjs)
