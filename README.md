@@ -56,6 +56,19 @@ node --env-file=.local/deployer.env --import tsx scripts/test-sepolia-swap.mjs
 
 建池脚本复用已有流动性。若池尚未启用，使用部署清单指定的 Sepolia 测试账户建池并添入两种测试代币。部署签名配置无需传给网页进程。
 
+### Aave V3 Sepolia 存取
+
+打开 [钱包 → Aave V3 存取](http://127.0.0.1:3000/wallet/aave)，用持有 Sepolia ETH 的 MetaMask 登录，并留一点 ETH 支付 Gas。输入 `0.0001` 点「存入 Aave」，确认后查看 aWETH 持仓。继续输入相同金额，点「取回到钱包」，按提示确认 aWETH 限额授权和取回交易。取回后核对持仓减少和链上回执。短时间内可能仍有少量利息留在持仓。
+
+网页通过 [Aave 官方网关](https://aave.com/docs/aave-v3/smart-contracts/wrapped-token-gateway) 把测试 ETH 存入 WETH 储备并在取回时解包。存入凭证和取回的 ETH 都回到发起操作的钱包。任务资金继续保存在原 TaskEscrow 合约。
+
+专用测试账号的复测命令：
+
+```bash
+YD_TEST_BUILD=yes npm run build
+node --env-file=.local/deployer.env --import tsx scripts/test-sepolia-aave.mjs
+```
+
 ### 独立演示
 
 推荐使用已验证的 macOS arm64、Node.js 22.23.5、npm 10 和 Google Chrome。首次安装需要联网。短片依赖 macOS 自带的 say。项目依赖已包含 ffmpeg、Anvil、solc 和 SQLite 接口。无需配置真实钱包、付费模型或外部数据库。
