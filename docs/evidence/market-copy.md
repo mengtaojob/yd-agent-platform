@@ -27,3 +27,5 @@
 独立 Anvil 两轮重试退款测试和正常付款回归通过后，使用 Chrome MetaMask 在 Sepolia 预览站（3296）登录。湖畔茶馆文案测试期限为 2 分钟，仅该预览进程会模拟第一次模型请求失败。
 
 [授权交易](https://sepolia.etherscan.io/tx/0x0e91b1489377080f763ecd87740d7a06be247a5eb7c7dfa0f3e5c6f6ced61d91) 在区块 12400061 确认，额度为 1 YD。发单人、作者、托管余额分别为 13、11、0 YD。
+
+[第 5 单托管交易](https://sepolia.etherscan.io/tx/0xeb5236f1a7c4aec1de749b5075df0dca2835f55aa9919aedfec11e17f9819d73) 在区块 12400064 产生一次 Posted 和一次 1 YD Transfer，余额变为 12、11、1，授权归零。首次模型请求被测试服务中断，页面显示「重试交付」，「验收并付款」禁用。
