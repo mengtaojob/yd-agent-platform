@@ -133,12 +133,13 @@ export function TaskWallet({
     order.title.startsWith(copyPrefix)
       ? order.id.toString()
       : undefined
+  const closed = order?.state !== 1 || order.expired
   const [delivery, setDelivery] = useState<{ id: string; text: string; model: string }>()
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
   const delivered = copyId && delivery?.id === copyId ? delivery : undefined
   useEffect(() => {
-    if (!copyId) return
+    if (!copyId || delivered) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     async function load() {
@@ -147,11 +148,15 @@ export function TaskWallet({
         const response = await fetch('/api/wallet/copy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ owner, id: copyId }),
+          body: JSON.stringify({ owner, id: copyId, readOnly: closed }),
           signal: controller.signal,
         })
         const data = await response.json()
         if (controller.signal.aborted) return
+        if (data.closed) {
+          setFailure('订单已到期或结算，未生成文案。')
+          return
+        }
         if (response.status === 202) {
           timer = setTimeout(load, 3000)
           return
@@ -162,13 +167,13 @@ export function TaskWallet({
         if (!controller.signal.aborted) setFailure(e instanceof Error ? e.message : '未能读取交付')
       }
     }
-    if (attempt) timer = setTimeout(load, 300)
+    if (attempt && !closed) timer = setTimeout(load, 300)
     else void load()
     return () => {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [copyId, owner, attempt])
+  }, [copyId, owner, attempt, closed, delivered])
 
   async function submit(action: 'post' | 'accept' | 'refund') {
     setPending(true)
@@ -245,6 +250,7 @@ export function TaskWallet({
                 args: [owner, order.id],
               })
         await confirm(hash)
+        setOrder(undefined)
       }
     } catch (e) {
       setMessage((old) =>
@@ -369,9 +375,16 @@ export function TaskWallet({
                 </>
               ) : failure ? (
                 <>
-                  <p role="alert">{failure}</p>
-                  {order.state === 1 && !order.expired && (
-                    <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+                  <p role="alert">{closed ? '订单已截止，未读取到交付。' : failure}</p>
+                  {!closed && (
+                    <button
+                      type="button"
+                      disabled={pending || !!error}
+                      onClick={() => {
+                        setFailure('')
+                        setAttempt((n) => n + 1)
+                      }}
+                    >
                       重试交付
                     </button>
                   )}
@@ -381,6 +394,7 @@ export function TaskWallet({
               )}
             </section>
           )}
+          {copyId && order.state === 1 && order.expired && <p>验收已超时，可退回全部 1 YD。</p>}
           {order.state === 1 && (!copyOnly || copyId) && (
             <button
               type="button"

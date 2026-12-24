@@ -91,7 +91,7 @@ export default async function copy(req: NextApiRequest, res: NextApiResponse) {
     if (!task) return res.status(409).json({ message: '未找到对应的 1 YD 文案订单，请核对链上状态' })
     const saved = one('SELECT result FROM copy_deliveries WHERE task=?', task.key)
     if (saved?.result) return res.json(JSON.parse(String(saved.result)))
-    if (!task.open) return res.status(409).json({ message: '订单已到期或结算，停止生成' })
+    if (!task.open || req.body.readOnly === true) return res.json({ closed: true })
     const now = Date.now()
     const claim = sql(
       `INSERT INTO copy_deliveries(task,lease,started) VALUES(?,?,?)
@@ -105,7 +105,11 @@ export default async function copy(req: NextApiRequest, res: NextApiResponse) {
     if (!claim.changes) return res.status(202).json({ pending: true })
     const delivery = await writeCopy(task.brief)
     const current = await load()
-    if (!current?.open || current.key !== task.key) throw Error('订单已变化')
+    if (!current || current.key !== task.key) throw Error('订单已变化')
+    if (!current.open) {
+      sql('DELETE FROM copy_deliveries WHERE lease=? AND result IS NULL', lease)
+      return res.json({ closed: true })
+    }
     if (
       !sql(
         'UPDATE copy_deliveries SET result=? WHERE task=? AND lease=? AND result IS NULL',
