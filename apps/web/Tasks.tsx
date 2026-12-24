@@ -1,4 +1,5 @@
 import { sepolia } from 'viem/chains'
+import { PlatformTasks } from './PlatformTasks'
 import { ExternalWallet } from './ExternalWallet'
 import { baseline } from '../../packages/domain/policy'
 import { useState } from 'react'
@@ -368,7 +369,13 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
     [stars, rate] = useState('5'),
     [satisfaction, satisfy] = useState('满意'),
     [filter, select] = useState('全部')
-  if (!id) return <Hall copyNetwork={copyNetwork} />
+  if (id === 'onchain' && s.walletAuth) return <PlatformTasks taskId={view || ''} />
+  if (!id) return (
+    <>
+      {s.walletAuth && <div><Link to="/tasks/onchain">Sepolia 定向任务</Link></div>}
+      <Hall copyNetwork={copyNetwork} />
+    </>
+  )
   if (id === 'new') return <Editor />
   const t = s.tasks.find((x) => x.id === id)
   if (!t) return <Link to="/tasks">任务不存在或无权查看，返回大厅</Link>

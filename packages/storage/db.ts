@@ -16,6 +16,9 @@ const schemaVersion = () => Number(db.prepare('PRAGMA user_version').get()?.user
 if (walletMode && schemaVersion() < 3) {
   db.exec(readFileSync('packages/storage/platform-auth.sql', 'utf8'))
 }
+if (walletMode && schemaVersion() < 4) {
+  db.exec(readFileSync('packages/storage/platform-tasks.sql', 'utf8'))
+}
 if (!walletMode && schemaVersion() < 2) db.exec('PRAGMA user_version=2')
 export const sql = (q: string, ...p: any[]) => db.prepare(q).run(...p)
 export const one = (q: string, ...p: any[]) => db.prepare(q).get(...p) as Row | undefined

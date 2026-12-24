@@ -8,21 +8,14 @@ import {
   formatUnits,
   getAddress,
   isAddress,
-  parseAbi,
   parseUnits,
   zeroAddress,
   type Address,
   type Hex,
 } from 'viem'
 import { sepolia } from 'viem/chains'
+import { taskEscrowAbi as abi } from '../../packages/chain/task-escrow'
 
-const abi = parseAbi([
-  'function count(address) view returns (uint256)',
-  'function tasks(address,uint256) view returns (address,uint64,uint8,address,uint256,string)',
-  'function post(uint256,address,address,uint256,uint64,string)',
-  'function accept(uint256)',
-  'function refund(address,uint256)',
-])
 export type TaskNetwork = { copyAuthor?: Address; escrow: Address; token: Address; usd: Address }
 type Snapshot = TaskNetwork & { address: Address; networkBlock: string; blockHash: Hex }
 type Provider = Parameters<typeof custom>[0]

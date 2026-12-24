@@ -27,6 +27,19 @@ npm start
 - 运营权限由 `YD_OPERATOR_WALLETS` 指定，多个地址以逗号隔开。未配置时所有钱包账号均为普通用户。
 - 独立 Sepolia 钱包工具继续使用原有登录和交易流程。
 
+### Sepolia 定向任务
+
+用两个已登录的钱包打开 [Sepolia 定向任务](http://127.0.0.1:3000/tasks/onchain)。发单人填写作者地址并托管 1 YD，作者在「我的链上任务」提交交付，发单人验收付款。到期后可由发单人确认原路退款。发单人需要 Sepolia 测试 ETH 和 1 YD。作者提交交付无需 Gas。页面显示托管、付款或退款交易哈希。
+
+默认复用仓库记录的 Sepolia 部署。自定义部署用 `.local/sepolia/deployment.json`，RPC 可用 `YD_SEPOLIA_RPC_URL` 配置。网页进程无需部署私钥。若交易已广播但页面未同步，打开订单里的「同步已广播的交易」粘贴钱包中的交易哈希。
+
+使用专用测试发单账户复测，两单分别验收付款和超时退款：
+
+```bash
+YD_TEST_BUILD=yes npm run build
+node --env-file=.local/deployer.env scripts/platform-escrow.mjs
+```
+
 ### 独立演示
 
 推荐使用已验证的 macOS arm64、Node.js 22.23.5、npm 10 和 Google Chrome。首次安装需要联网。短片依赖 macOS 自带的 say。项目依赖已包含 ffmpeg、Anvil、solc 和 SQLite 接口。无需配置真实钱包、付费模型或外部数据库。
