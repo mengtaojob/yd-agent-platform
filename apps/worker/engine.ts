@@ -395,7 +395,7 @@ export function tick(worker: string) {
         s.now += (Date.now() - s.epoch) * s.speed
         s.epoch = Date.now()
       }
-      if (!s.resolution && s.now >= base + 74 * 36e5) {
+      if (!s.walletAuth && !s.resolution && s.now >= base + 74 * 36e5) {
         const votes = Object.values(s.votes)
         s.resolution =
           72 + votes.filter((x) => x === 0).length > 36 + votes.filter((x) => x === 1).length

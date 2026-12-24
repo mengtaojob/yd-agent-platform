@@ -2,9 +2,17 @@ import { sessionName } from '../../packages/storage/session-name'
 import { readFileSync } from 'node:fs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { one, read, tx } from '../../packages/storage/db'
+import { platformSession } from '../../packages/storage/platform-auth'
+import { walletMode } from '../../packages/storage/platform-mode'
+import { walletScene } from '../../packages/domain/core'
+
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Cache-Control', 'private, no-store')
+  const auth = walletMode ? platformSession(req) : undefined
+  if (walletMode && !auth) return res.status(401).end()
   const id = String(req.query.id),
-    session = one('SELECT * FROM sessions WHERE id=?', req.cookies[sessionName(req.headers.host, 'yd')] || '')
+    session = auth ? { user: auth.user, scene: walletScene }
+      : one('SELECT * FROM sessions WHERE id=?', req.cookies[sessionName(req.headers.host, 'yd')] || '')
   if (
     !session ||
     !/^[0-9a-f]{64}$/.test(id) ||

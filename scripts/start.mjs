@@ -5,6 +5,9 @@ import { createHmac, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 const port = Number(process.env.PORT || 3000)
+process.env.YD_AUTH_MODE ??= process.env.YD_MODE === 'EVM' ? 'demo' : 'wallet'
+if (!['demo', 'wallet'].includes(process.env.YD_AUTH_MODE)) throw Error('YD_AUTH_MODE 必须为 wallet 或 demo。')
+if (process.env.YD_AUTH_MODE === 'wallet' && process.env.YD_MODE === 'EVM') throw Error('本机 EVM 请使用独立演示模式。')
 fs.mkdirSync('.local', { recursive: true })
 Object.assign(process.env, {
   YD_SECRET: randomBytes(32).toString('hex'),
@@ -16,7 +19,8 @@ let procs = [],
 const drama = process.env.YD_DRAMA === 'yes'
 function start(...args) {
   const special = args.includes('src/yd.ts')
-  const scope = process.env.YD_DB || (process.env.YD_MODE === 'EVM' ? 'evm' : 'sim')
+  const database = process.env.YD_DB || (process.env.YD_MODE === 'EVM' ? 'evm' : 'sim')
+  const scope = process.env.YD_AUTH_MODE === 'wallet' ? 'platform-' + database : database
   const cp = spawn(process.execPath, args, {
     stdio: 'inherit',
     ...(special

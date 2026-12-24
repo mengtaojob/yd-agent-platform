@@ -1,145 +1,26 @@
 import { TaskWallet, type TaskNetwork } from './TaskWallet'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { encodeFunctionData, getAddress, isAddress, numberToHex, parseAbi, stringToHex, zeroAddress, type Address } from 'viem'
+import { useEffect, useState } from 'react'
+import { encodeFunctionData, getAddress, isAddress, numberToHex, parseAbi, zeroAddress, type Address } from 'viem'
 import { foundry } from 'viem/chains'
 
-type Provider = {
-  request(args: { method: string; params?: unknown[] }): Promise<unknown>
-  on?(event: string, listener: () => void): void
-  removeListener?(event: string, listener: () => void): void
-}
-
-function injectedWallet() {
-  return (window as Window & { ethereum?: Provider }).ethereum
-}
+import { injectedWallet, requestWallet, useWalletLogin } from './wallet-login'
 
 const transferAbi = parseAbi(['function transfer(address to, uint256 amount) returns (bool)'])
 
-async function walletRequest(action: string, data?: object) {
-  const response = await fetch('/api/wallet/' + action, data && {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
-  const result = await response.json()
-  if (!response.ok) throw Error(result.message)
-  return result
-}
+const walletRequest = (action: string, data?: object) => requestWallet('wallet', action, data)
 
 export function ExternalWallet({ networkId = foundry.id, networkName = '本地网络', copyOnly = false }: {
   copyOnly?: boolean
   networkId?: number
   networkName?: string
 }) {
-  const [address, setAddress] = useState<Address>()
-  const [chainId, setChainId] = useState<number>()
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [session, setSession] = useState<Address>()
+  const { address, chainId, busy, setBusy, notice, setNotice, session, setSession, connection, signedIn,
+    connect, signIn, signOut } = useWalletLogin('wallet', networkId, copyOnly)
   const [balance, setBalance] = useState<{ address: Address; balance: string; block: string } & Partial<TaskNetwork>>()
   const [balanceError, setBalanceError] = useState('')
   const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
   const [sent, setSent] = useState<{ address: Address; hash: string }>()
-  const connection = useRef(0)
-  const signedIn = !!address && chainId === networkId && session === address
-
-  const readWallet = useCallback(async (provider: Provider, accountsMethod = 'eth_accounts') => {
-    const requestId = ++connection.current
-    const accounts = await provider.request({ method: accountsMethod })
-    const network = await provider.request({ method: 'eth_chainId' })
-    if (connection.current !== requestId) return
-    const first = Array.isArray(accounts) ? accounts[0] : undefined
-    setAddress(typeof first === 'string' && isAddress(first) ? getAddress(first) : undefined)
-    setChainId(typeof network === 'string' ? Number(network) : undefined)
-  }, [])
-
-  useEffect(() => {
-    const provider = injectedWallet()
-    if (!provider) return
-    const changed = () => {
-      setAddress(undefined)
-      setChainId(undefined)
-      void readWallet(provider).catch(() => setNotice('无法读取钱包连接，请重试。'))
-    }
-    changed()
-    for (const event of ['accountsChanged', 'chainChanged', 'connect', 'disconnect']) {
-      provider.on?.(event, changed)
-    }
-    return () => {
-      connection.current++
-      for (const event of ['accountsChanged', 'chainChanged', 'connect', 'disconnect']) {
-        provider.removeListener?.(event, changed)
-      }
-    }
-  }, [readWallet])
-
-  useEffect(() => {
-    let live = true
-    void walletRequest('session').then(({ address }) => {
-      if (live) setSession(address ?? undefined)
-    }).catch(() => {
-      if (live) setNotice('无法读取钱包会话，请重试。')
-    })
-    return () => { live = false }
-  }, [])
-
-  async function connect() {
-    const provider = injectedWallet()
-    if (!provider) {
-      setNotice('未找到浏览器钱包。请启用 EIP-1193 钱包扩展后重试。')
-      return
-    }
-    setBusy(true)
-    setNotice('')
-    try {
-      await readWallet(provider, 'eth_requestAccounts')
-    } catch {
-      setNotice('未完成钱包连接，请在钱包中确认后重试。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function signIn() {
-    const provider = injectedWallet()
-    if (!provider || !address || chainId !== networkId) return
-    const connectedAt = connection.current
-    setBusy(true)
-    setNotice('')
-    try {
-      const { message } = await walletRequest('challenge', { address, chainId, copyOnly })
-      if (connectedAt !== connection.current) throw Error('钱包账户或网络已切换，请重新登录。')
-      let signature: unknown
-      try {
-        signature = await provider.request({ method: 'personal_sign', params: [stringToHex(message), address] })
-      } catch {
-        throw Error('签名未完成，请在钱包中确认签名。')
-      }
-      if (connectedAt !== connection.current) throw Error('钱包账户或网络已切换，请重新登录。')
-      if (typeof signature !== 'string') throw Error('钱包未返回有效签名。')
-      const result = await walletRequest('login', { signature })
-      setSession(result.address)
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : '钱包登录失败。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function signOut() {
-    setBusy(true)
-    setNotice('')
-    try {
-      await walletRequest('logout', {})
-      setSession(undefined)
-    } catch {
-      setNotice('退出钱包登录失败，请重试。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function sendYD() {
     const provider = injectedWallet()
     if (!signedIn || !provider || !address) return
@@ -233,7 +114,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
       setBalance(undefined)
       setBalanceError('')
     }
-  }, [signedIn, address])
+  }, [signedIn, address, setSession])
 
   return (
     <section className="card stack">

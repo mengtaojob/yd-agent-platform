@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { media, agentForm, names, money, U, type Row } from '../../packages/domain/model'
+import { media, agentForm, userName, money, U, type Row } from '../../packages/domain/model'
 import { useUI, Field, Link, Badge } from './ui'
 import { Finance } from './Finance'
 import { Social } from './Social'
@@ -12,7 +12,7 @@ export const WorkLinks = () => {
       <Link to="/workflows">协作编排</Link>
       <Link to="/office">办公大厅</Link>
       <Link to="/me">个人中心</Link>
-      {s.me === 'ops' && <Link to="/ops/queue">运营中心</Link>}
+      {s.operator && <Link to="/ops/queue">运营中心</Link>}
     </div>
   )
 }
@@ -27,7 +27,7 @@ export function Extras() {
         ? {
             ...agentForm,
             endpoint: 'http://127.0.0.1:' + agent.port + '/run',
-            bio: names[agent.owner],
+            bio: userName(s, agent.owner),
             sample: agent.desc,
             output: agent.port === 4715 ? '{"text":"string"}' : agentForm.output,
             ...agent,
@@ -268,7 +268,7 @@ export function Extras() {
         <aside className="card">
           <h2>{a.name}</h2>
           <Link cls="link" to={'/creators/' + a.owner}>
-            @{names[a.owner]}
+            @{userName(s, a.owner)}
           </Link>
           <p>{a.desc}</p>
           <p>

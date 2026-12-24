@@ -10,6 +10,7 @@ Object.assign(process.env, {
   YD_DB: 'test-' + randomUUID(),
   YD_ISOLATED: 'yes',
   YD_MODE: 'SIM',
+  YD_AUTH_MODE: 'demo',
   YD_DELAY: '250',
   NEXT_TELEMETRY_DISABLED: '1',
 })
@@ -80,7 +81,8 @@ try {
     /database is locked|Worker 退出|ERR_SQLITE|uncaughtException/,
   )
   console.log('PASS 冷启动无锁冲突，整组服务重启后任务、事件与流水一致')
-  console.log('全部离线套件通过')
 } finally {
   await stop()
 }
+run('scripts/platform-wallet.mjs')
+console.log('全部离线套件通过')

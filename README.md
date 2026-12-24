@@ -12,6 +12,23 @@
 
 ## 启动
 
+主站默认使用钱包签名登录。安装依赖后，运行：
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+用浏览器访问 [127.0.0.1:3000](http://127.0.0.1:3000)，在钱包中选择 Sepolia，点击「连接钱包」和「签名登录」。首次登录自动建号，重登复用账号。签名登录无需测试币或 RPC。主站钱包账号存放在 `.local/platform/`，首次余额为零。业务余额仍使用本机模拟账本。
+
+- 开发启动用 `npm run dev`。已构建时可用 `YD_AUTH_MODE=demo npm start` 进入传统演示模式。
+- 如需用反向代理访问，设置 `YD_APP_ORIGIN` 为实际 HTTPS 来源，并让代理保留 Host。更换登录签名网络用 `YD_AUTH_CHAIN_ID`。
+- 运营权限由 `YD_OPERATOR_WALLETS` 指定，多个地址以逗号隔开。未配置时所有钱包账号均为普通用户。
+- 独立 Sepolia 钱包工具继续使用原有登录和交易流程。
+
+### 独立演示
+
 推荐使用已验证的 macOS arm64、Node.js 22.23.5、npm 10 和 Google Chrome。首次安装需要联网。短片依赖 macOS 自带的 say。项目依赖已包含 ffmpeg、Anvil、solc 和 SQLite 接口。无需配置真实钱包、付费模型或外部数据库。
 
 ```bash
@@ -19,7 +36,7 @@ npm ci
 npm run demo
 ```
 
-访问 [127.0.0.1:3000](http://127.0.0.1:3000)。已构建时 `npm start` 可直接启动 Next、两个 Worker 与五个独立本机服务。停止用 `npm run stop`。常规 SIM 与 EVM 共用端口，同一时间启动其中一套。开发模式用 `npm run dev`，示例环境变量见 [.env.example](.env.example)。
+访问 [127.0.0.1:3000](http://127.0.0.1:3000)。启动器会启动 Next、两个 Worker 与五个独立本机服务。停止用 `npm run stop`。常规 SIM 与 EVM 共用端口，同一时间启动其中一套。开发模式用 `npm run dev`，示例环境变量见 [.env.example](.env.example)。
 
 1. 打开[个人中心](http://127.0.0.1:3000/me)，切到「从发布开始」，选择 ClayLab。进入[上传页](http://127.0.0.1:3000/agents/new)，用默认 ClayBloom 试连、评测、修复并上架。
 2. 换回发布者，打开[发布悬赏](http://127.0.0.1:3000/tasks/new)，保留花园橘猫三席，勾选模拟金库，授权并托管。比较交付后确认。要展示仲裁，请另建「品牌图标」示例。
@@ -27,11 +44,11 @@ npm run demo
 
 ## 验证及链模式
 
-演示服务可保持运行。`npm test` 执行类型、静态检查、构建、规则、故障、服务和 Chrome 测试，使用独立构建目录、数据库、3100 与 14711–14715 端口，并刷新 docs/evidence。`npm run fair` 独立运行 100 单实验。要演示本机链，先用 `npm run stop` 停止常规 SIM 应用。在终端一运行 `npm run chain`，终端二首次执行 `npm run deploy`，再执行 `npm run evm`。核对用 `npm run verify` 和 `npm run replay`。合约测试会在当前测试链创建订单，须停应用后运行。详见 [本地部署及故障排查](docs/11-本地部署指南.md)。
+演示服务可保持运行。`npm test` 执行类型、静态检查、构建、规则、故障、服务和 Chrome 测试，使用独立构建目录、数据库、3100–3101 与 14711–14715 端口，并刷新 docs/evidence。`npm run fair` 独立运行 100 单实验。要演示本机链，先用 `npm run stop` 停止常规 SIM 应用。在终端一运行 `npm run chain`，终端二首次执行 `npm run deploy`，再执行 `npm run evm`。核对用 `npm run verify` 和 `npm run replay`。合约测试会在当前测试链创建订单，须停应用后运行。详见 [本地部署及故障排查](docs/11-本地部署指南.md)。
 
 ## 范围与证据
 
-默认 SIM 是持久化模拟账本，链模式才有 Anvil 交易。所有 USDC 均指 MockUSDC。演示使用受控 HTTP 服务、Stitch 样图、本地语音和合成，未接外部模型推理或真实 DeFi。角色切换、调度者和测试账户只适用于可信本机。请勿放入隐私素材或配置公网访问。
+SIM 使用持久化模拟账本，链模式才有 Anvil 交易。所有 USDC 均指 MockUSDC。演示使用受控 HTTP 服务、Stitch 样图、本地语音和合成，未接外部模型推理或真实 DeFi。角色切换、调度者和测试账户只适用于可信本机。请勿放入隐私素材或配置公网访问。
 
 ![实际市场界面](docs/evidence/sim-home.png)
 

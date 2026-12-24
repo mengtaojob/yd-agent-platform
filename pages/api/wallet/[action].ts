@@ -1,17 +1,13 @@
 import { sessionName } from '../../../packages/storage/session-name'
-import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { createPublicClient, getAddress, http, isAddress, parseAbi, verifyMessage, type Address } from 'viem'
+import { createPublicClient, getAddress, http, isAddress, parseAbi, type Address } from 'viem'
 import { foundry, sepolia } from 'viem/chains'
-import { createSiweMessage } from 'viem/siwe'
 import { anvilRpcUrl } from '../../../packages/storage/anvil.mjs'
 import { sepoliaConfig } from '../../../packages/storage/sepolia.mjs'
 import { sepoliaWalletStore } from '../../../packages/storage/sepolia-wallet'
 
-const challengeLifetime = 5 * 60
-const sessionLifetime = 8 * 3600
-const randomId = () => randomBytes(24).toString('hex')
+import { challengeLifetime, randomId, sessionLifetime, validWalletSignature, walletChallenge } from '../../../packages/storage/wallet-signature'
 const cookie = (name: string, value: string, maxAge: number) =>
   name + '=' + value + '; Path=/api/wallet; HttpOnly; SameSite=Strict; Max-Age=' + maxAge
 const sepoliaWallet = process.env.YD_WALLET_NETWORK === 'sepolia' ? sepoliaConfig() : undefined
@@ -86,23 +82,14 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
       return res.status(400).json({ message: '请先连接指定测试网的钱包账户。' })
     }
     const id = randomId()
-    const now = new Date()
-    const expires = new Date(now.getTime() + challengeLifetime * 1000)
-    const message = createSiweMessage({
-      domain: host,
-      address: getAddress(address),
-      statement: 'Sign in to YD Nexus with this wallet.',
-      uri: origin + (sepoliaWallet ? (req.body.copyOnly === true ? '/tasks?agent=copy' : '/sepolia-wallet') : '/wallet'),
-      scheme: 'http',
-      version: '1',
-      chainId,
-      nonce: randomId(),
-      issuedAt: now,
-      expirationTime: expires,
-    })
+    const { message, now, expires } = walletChallenge(
+      origin, getAddress(address), chainId,
+      sepoliaWallet ? (req.body.copyOnly === true ? '/tasks?agent=copy' : '/sepolia-wallet') : '/wallet',
+      'Sign in to YD Nexus with this wallet.',
+    )
     tx(() => {
-      sql('DELETE FROM wallet_challenges WHERE expires<=? OR (id=? AND origin=?)', now.getTime(), challengeId, origin)
-      sql('INSERT INTO wallet_challenges VALUES(?,?,?,?,?)', id, origin, getAddress(address), message, expires.getTime())
+      sql('DELETE FROM wallet_challenges WHERE expires<=? OR (id=? AND origin=?)', now, challengeId, origin)
+      sql('INSERT INTO wallet_challenges VALUES(?,?,?,?,?)', id, origin, getAddress(address), message, expires)
     })
     res.setHeader('Set-Cookie', cookie(sessionName(host, 'yd_wallet_challenge'), id, challengeLifetime))
     return res.json({ message })
@@ -115,13 +102,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
     )
     if (
       !challenge ||
-      typeof signature !== 'string' ||
-      !/^0x[0-9a-fA-F]{130}$/.test(signature) ||
-      !await verifyMessage({
-        address: challenge.address as Address,
-        message: challenge.message,
-        signature: signature as `0x${string}`,
-      }).catch(() => false)
+      !await validWalletSignature({ address: challenge.address as Address, message: challenge.message }, signature)
     ) {
       return res.status(401).json({ message: '签名无效或请求已过期，请重新发起登录。' })
     }

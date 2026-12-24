@@ -2,12 +2,21 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { initial, check } from '../domain/core'
 import type { State, Row } from '../domain/model'
-mkdirSync('.local', { recursive: true })
+import { walletMode } from './platform-mode'
+const directory = walletMode ? '.local/platform' : '.local'
+mkdirSync(directory, { recursive: true })
 export const chain = process.env.YD_MODE === 'EVM',
-  file = '.local/' + (process.env.YD_DB || (chain ? 'evm' : 'sim')) + '.sqlite'
+  file = directory + '/' + (process.env.YD_DB || (chain ? 'evm' : 'sim')) + '.sqlite'
+if (walletMode && chain) throw Error('本机 EVM 请使用独立演示模式。')
+if (walletMode && !/^[a-zA-Z0-9_-]+$/.test(process.env.YD_DB || 'sim')) throw Error('YD_DB 无效。')
 export const db = new DatabaseSync(file)
 db.exec(readFileSync('packages/storage/001.sql', 'utf8'))
 db.exec(readFileSync('packages/storage/wallet.sql', 'utf8'))
+const schemaVersion = () => Number(db.prepare('PRAGMA user_version').get()?.user_version)
+if (walletMode && schemaVersion() < 3) {
+  db.exec(readFileSync('packages/storage/platform-auth.sql', 'utf8'))
+}
+if (!walletMode && schemaVersion() < 2) db.exec('PRAGMA user_version=2')
 export const sql = (q: string, ...p: any[]) => db.prepare(q).run(...p)
 export const one = (q: string, ...p: any[]) => db.prepare(q).get(...p) as Row | undefined
 export function tx<T>(fn: () => T): T {
@@ -84,7 +93,7 @@ export function reset(scene: string) {
 
 // 仅升级只读样本，保留已有会话、用户任务、账户、评测和命令去重记录。
 export function upgradeArchive() {
-  if (chain) return
+  if (chain || walletMode) return
   tx(() => {
     const row = one("SELECT body FROM scenes WHERE scene='快照'")
     if (!row) return

@@ -1,6 +1,6 @@
 import { baseline, configure } from './policy'
 import { randomUUID } from 'node:crypto'
-import { audit, check, enqueue, event, get, note, str } from './core'
+import { audit, check, enqueue, event, get, isOperator, note, str } from './core'
 import { U, cats, tags, type State, type Task, type Row, type Agent } from './model'
 import { economy } from './economy'
 import { flowAction } from './workflow'
@@ -155,7 +155,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
           '接口结构须为非空对象',
         )
       }
-      check(!d.manual || me !== 'ops', '运营身份不可复核自己，请使用作者身份申请')
+      check(!d.manual || !isOperator(s, me), '运营身份不可复核自己，请使用作者身份申请')
       if (port === 4717)
         check(
           d.cat === '视频' && ts.includes('drama') && d.cap === 1 && d.mode === '异步',
@@ -207,7 +207,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
     }
     case 'restrict': {
       check(
-        me === 'ops' && a && a.owner !== me && a.v === d.v && typeof d.restrict === 'boolean',
+        isOperator(s, me) && a && a.owner !== me && a.v === d.v && typeof d.restrict === 'boolean',
         '无运营权限或版本已变化',
       )
       check(
@@ -225,7 +225,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
     }
     case 'moderate': {
       check(
-        me === 'ops' &&
+        isOperator(s, me) &&
           a &&
           a.owner !== me &&
           a.status === '待人工复核' &&
@@ -399,7 +399,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       enqueue(s, op === 'match' ? '匹配' : '结算', { id, token, refund: op === 'cancel' })
       break
     case 'policy': {
-      check(me === 'ops', '无运营权限')
+      check(isOperator(s, me), '无运营权限')
       s.policy = configure(s.policy ?? baseline, d)
       audit(
         s,
@@ -408,7 +408,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       break
     }
     case 'compensate': {
-      check(me === 'ops', '无运营权限')
+      check(isOperator(s, me), '无运营权限')
       const j = s.jobs.find((j) => j.key === d.key)
       check(j && j.status === '死信')
       j.status = '已补偿'

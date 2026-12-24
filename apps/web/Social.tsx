@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useUI, Link, Tabs, SearchBox } from './ui'
-import { names, bj, type Row } from '../../packages/domain/model'
+import { names, userName, bj, type Row } from '../../packages/domain/model'
 import { WorkLinks } from './Extras'
 export function Social() {
   const { s, u, id, view, path, act, show } = useUI(),
@@ -47,7 +47,12 @@ export function Social() {
               保存资料
             </button>
           </section>
-          <aside className="card">
+          {s.walletAuth ? (
+            <aside className="card">
+              <h2>登录钱包</h2>
+              <code>{s.address}</code>
+            </aside>
+          ) : <aside className="card">
             <h2>本机演示控制</h2>
             <label>
               登录身份{' '}
@@ -99,7 +104,7 @@ export function Social() {
                 重置演示
               </button>
             )}
-          </aside>
+          </aside>}
         </div>
       </>
     )
@@ -335,7 +340,7 @@ export function Social() {
         <div className="card">
           <div className="between">
             <b>
-              @{names[id]} ·{' '}
+              @{userName(s, id)} ·{' '}
               {(id === 'neo' ? 1284 : 0) + s.following.filter((x: Row) => x.to === id).length} 粉丝
             </b>
             <button type="button" disabled={id === s.me} onClick={() => act('follow', { to: id })}>

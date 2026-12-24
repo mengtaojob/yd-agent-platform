@@ -1,6 +1,6 @@
 import { baseline } from './policy'
 import { randomUUID, createHash } from 'node:crypto'
-import { get, event, enqueue, check, note, str } from './core'
+import { isOperator, get, event, enqueue, check, note, str } from './core'
 import { U, bj, type State, type Row, type Task } from './model'
 const reference = (s: State) =>
   s.mode === 'SIM' ? 'SIM-' + s.generation + '-' + randomUUID().slice(0, 8) : '待上链'
@@ -400,9 +400,9 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       const author = s.agents.find((a) => a.id === d.choice)!.owner
       const parties = new Set([me, ...t.slots.map((x) => s.agents.find((a) => a.id === x.id)?.owner)])
       const jury = s.users
-        .filter((x) => x.yd >= 50 && !parties.has(x.id) && x.id !== 'ops')
+        .filter((x) => x.yd >= 50 && !parties.has(x.id) && !isOperator(s, x.id))
         .map((x) => x.id)
-        .sort((a, b) => Number(!a.startsWith('j')) - Number(!b.startsWith('j')) || a.localeCompare(b))
+        .sort((a, b) => (s.walletAuth ? 0 : Number(!a.startsWith('j')) - Number(!b.startsWith('j'))) || a.localeCompare(b))
         .slice(0, 5)
       const proofs = [u.name + ' · ' + str(d.reason), str(d.proof)]
       t.caseId = 'DIS-' + id.slice(3)

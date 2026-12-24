@@ -68,6 +68,9 @@ export const names: Record<string, string> = {
   j4: '仲裁员 4',
   j5: '仲裁员 5',
 }
+export function userName(s: State, id: string) {
+  return (s.walletAuth ? s.users.find((user) => user.id === id)?.name : names[id]) || id
+}
 export const tags = (v: string) => [
   ...new Set(
     v

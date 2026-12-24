@@ -11,7 +11,7 @@ import {
   tags,
   tasksPath,
   dest,
-  names,
+  userName,
   type Row,
   type Task,
 } from '../../packages/domain/model'
@@ -470,7 +470,7 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
     x.hidden ? (
       <>
         <h3>
-          {x.name || by(x.id).name} · @{names[by(x.id).owner]}
+          {x.name || by(x.id).name} · @{userName(s, by(x.id).owner)}
         </h3>
         <p>交付已记录，作者尚未公开作品。</p>
       </>
@@ -488,7 +488,7 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
           </button>
         )}
         <h3>
-          {x.name || by(x.id).name} · @{names[by(x.id).owner]}
+          {x.name || by(x.id).name} · @{userName(s, by(x.id).owner)}
         </h3>
         <p>{x.text || 'Stitch 预置样例 · 1920×1080 PNG'}</p>
         <div className="row">
@@ -803,12 +803,12 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
                 </button>
               </>
             )}
-            {own && t.status === '等待交稿' && (
+            {!s.walletAuth && own && t.status === '等待交稿' && (
               <button type="button" onClick={() => act('clock', { step: t.deadline - s.now + 1 })}>
                 演示时钟推进至截止
               </button>
             )}
-            <Link to="/tasks/new">新建故障演练</Link>
+            {!s.walletAuth && <Link to="/tasks/new">新建故障演练</Link>}
           </aside>
         </div>
       )}
@@ -851,7 +851,7 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
                       '向 ' +
                         (winner?.name || agent.name) +
                         ' 作者 @' +
-                        names[agent.owner] +
+                        userName(s, agent.owner) +
                         ' 支付 ' +
                         amount +
                         '，关闭普通申诉窗口。',
@@ -883,7 +883,7 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
               </a>
             )}
             <b className="big">{amount}</b>
-            <p>{agent ? '唯一收款人 @' + names[agent.owner] : '净支出 0'} · 平台费 0 · 剩余托管 0</p>
+            <p>{agent ? '唯一收款人 @' + userName(s, agent.owner) : '净支出 0'} · 平台费 0 · 剩余托管 0</p>
             <Link to="/wallet/rewards">查看 YD 激励</Link>
             <Link to="/bills">前往账单核对</Link>
             {own && winner && !t.feedback && (
@@ -981,7 +981,7 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
                 <option value="">选择被争议作品</option>
                 {valid.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name || by(x.id).name} · @{names[by(x.id).owner]}
+                    {x.name || by(x.id).name} · @{userName(s, by(x.id).owner)}
                   </option>
                 ))}
               </select>

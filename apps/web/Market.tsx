@@ -1,5 +1,5 @@
 import { Grid2X2, List, Plus, ArrowRight } from 'lucide-react'
-import { media, U, cats, money, tags, names, type Agent } from '../../packages/domain/model'
+import { media, U, cats, money, tags, userName, type Agent } from '../../packages/domain/model'
 import { Link, SearchBox, Tabs, useFilters, useUI } from './ui'
 export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
   const { s, show, act } = useUI(),
@@ -20,7 +20,7 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
       required.every((x) => a.tags.includes(x)) &&
       (f.cat === '全部' || f.cat === a.cat) &&
       tags(f.q).every((x) =>
-        [a.name, a.desc, a.style, a.cat, names[a.owner], ...a.tags].join(' ').toLowerCase().includes(x),
+        [a.name, a.desc, a.style, a.cat, userName(s, a.owner), ...a.tags].join(' ').toLowerCase().includes(x),
       ) &&
       (f.sort !== '综合排序' || promoted(a) || !['pixel', 'render', 'bud'].includes(a.id) || active),
   )
@@ -44,7 +44,7 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
         )}
         <p>{a.desc} · 本机预置样例</p>
         <small>
-          @{names[a.owner]} · 通过评测 · {money(a.price)} USDC / 次
+          @{userName(s, a.owner)} · 通过评测 · {money(a.price)} USDC / 次
         </small>
         <Link to={'/agents/' + a.id}>查看详情</Link>
       </div>,
@@ -191,7 +191,7 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
                 <p>{a.desc}</p>
                 {promoted(a) && <span className="tag">付费推广</span>}
                 <small>
-                  @{names[a.owner]} · {a.cat} · 评测通过 · 成功率{' '}
+                  @{userName(s, a.owner)} · {a.cat} · 评测通过 · 成功率{' '}
                   {a.total ? Math.round((100 * a.ok) / a.total) + '%' : '暂无'}
                 </small>
                 <div className="between">

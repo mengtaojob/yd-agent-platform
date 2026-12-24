@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { seed, base, type State, type Task, type Row } from './model'
 import { check } from './model'
 export { check }
+export const walletScene = '钱包账户'
 export function str(v: any, n = 280): string {
   check(typeof v === 'string' && v.trim() && v.length <= n, '请检查必填内容或长度')
   return v.trim()
@@ -10,6 +11,12 @@ export function get(s: State, id: string) {
   const u = s.users.find((x) => x.id === id)
   check(u, '用户不存在')
   return u
+}
+export function isOperator(s: State, id: string) {
+  if (!s.walletAuth) return id === 'ops'
+  const address = s.users.find((user) => user.id === id)?.walletAddress
+  return typeof address === 'string' &&
+    (process.env.YD_OPERATOR_WALLETS || '').split(',').some((value) => value.trim().toLowerCase() === address.toLowerCase())
 }
 export function note(s: State, user: string, kind: string, title: string, url: string) {
   if (kind !== '社区' || get(s, user).alerts)
@@ -176,13 +183,23 @@ export function initial(scene: string): State {
       })
     })
   }
+  if (scene === walletScene) {
+    s.walletAuth = true
+    s.me = ''
+    s.now = s.epoch
+    s.speed = 1
+    s.agents = []
+    s.users = []
+    s.posts = []
+    s.rooms = s.rooms.map((room) => ({ ...room, seats: [] }))
+  }
   s.reserve = 1000000 - s.pool - s.dao - s.users.reduce((n, u) => n + u.yd, 0)
   return s
 }
 export function snapshot(s: State, me: string, disconnected = false): State {
   const u = get(s, me),
     mine = (x: Row) => x.user === me,
-    ops = me === 'ops'
+    ops = isOperator(s, me)
   // 未上架的测试服务不能借候选快照公开。公开任务只展示进度，原稿由作者主动分享。
   const visible = new Set(
     s.agents.filter((a) => a.status === '已上架' || a.owner === me).map((a) => a.id),
@@ -224,13 +241,14 @@ export function snapshot(s: State, me: string, disconnected = false): State {
     ...s,
     me,
     disconnected,
-    address: s.addresses?.[me] || 'SIM-' + me,
+    operator: ops,
+    address: u.walletAddress || s.addresses?.[me] || 'SIM-' + me,
     addresses: undefined,
     secret: undefined,
     moves: [],
     users: s.users.map((x) => (x === u ? x : { id: x.id, name: x.name })),
     visiting: s.users.filter((x) => x.guests.includes(me)).map((x) => x.id),
-    cases: s.cases.map((c) =>
+    cases: s.cases.filter((c) => !s.walletAuth || [c.owner, c.author, ...c.jury].includes(me)).map((c) =>
       c.hist || [c.owner, c.author, ...c.jury].includes(me)
         ? c
         : { ...c, proofs: ['案件材料仅当事双方和本案仲裁员可见'] },

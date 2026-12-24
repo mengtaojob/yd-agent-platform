@@ -178,7 +178,7 @@ export function Flow() {
   const node = nodes[idx],
     edit = (patch: Row) => update(nodes.map((n, i) => (i === idx ? { ...n, ...patch } : n)))
   if (path === '/ops/queue')
-    return s.me !== 'ops' ? (
+    return !s.operator ? (
       <Link to="/me">无运营权限 · 返回个人中心</Link>
     ) : (
       <>

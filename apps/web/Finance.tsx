@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { type Row, money, bj, names, dest } from '../../packages/domain/model'
+import { type Row, money, bj, userName, dest } from '../../packages/domain/model'
 import { Link, useUI, SearchBox, Tabs, Badge } from './ui'
 import { ExternalWallet } from './ExternalWallet'
 export function Finance() {
@@ -24,7 +24,7 @@ export function Finance() {
       <Link to="/wallet/assets">多资产与角色</Link>
       <Link to="/wallet/rewards">YD 激励</Link>
       <Link to="/bills">全部账单</Link>
-      <Link to="/me">切换身份</Link>
+      <Link to="/me">{s.walletAuth ? '个人中心' : '切换身份'}</Link>
     </div>
   )
   const records = s.ledger.filter(
@@ -118,9 +118,9 @@ export function Finance() {
     return (
       <>
         <h1>DAO 治理</h1>
-        <p>一般提案满 100 票，截止时赞成多于反对通过。争议另选仲裁员，当事人回避。</p>
+        {!s.walletAuth && <p>一般提案满 100 票，截止时赞成多于反对通过。争议另选仲裁员，当事人回避。</p>}
         <div className="split">
-          <section className="card">
+          {!s.walletAuth && <section className="card">
             <h2>YIP-007 · 将超时重试上限从 1 次调至 2 次</h2>
             <p>截止 2026-12-20 18:00 · 仅新任务生效 · {s.resolution || '投票中'}</p>
             <b>总计 {sum} 票</b>
@@ -147,9 +147,9 @@ export function Finance() {
                 </button>
               ))}
             </div>
-          </section>
+          </section>}
           <aside className="card">
-            <h3>治理提案 · YIP-007 · {sum} 票</h3>
+            {!s.walletAuth && <h3>治理提案 · YIP-007 · {sum} 票</h3>}
             <h2>争议仲裁</h2>
             {s.cases.map((c) => (
               <Link key={c.id} to={'/dao/cases/' + c.id}>
@@ -174,7 +174,7 @@ export function Finance() {
         <div className="row">
           <Badge text={c.status} />
           <Link to={'/tasks/' + c.task + '/dispute'}>缴费回放</Link>
-          <label>
+          {!s.walletAuth && <label>
             切换仲裁身份{' '}
             <select value={s.me} onChange={(e) => act('switch', { who: e.target.value })}>
               {s.users.map((x) => (
@@ -183,7 +183,7 @@ export function Finance() {
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
           {s.tasks.find((t) => t.id === c.task)?.receipt && (
             <Link to={'/tasks/' + c.task + '/receipt'}>裁决执行回执</Link>
           )}
@@ -234,7 +234,7 @@ export function Finance() {
                 {x}
               </p>
             ))}
-            <p>被争议作者 @{names[c.author]}</p>
+            <p>被争议作者 @{userName(s, c.author)}</p>
             {editable && [c.owner, c.author, ...c.jury].includes(s.me) && (
               <textarea
                 placeholder="说明理由或补充证据"
@@ -256,7 +256,7 @@ export function Finance() {
                 {[0, 1, 2].map((k) => Object.values(v).filter((x) => x === k).length).join(' / ')}
               </p>
             ))}
-            <p>{c.jury.map((x: string) => names[x]).join(' / ')}</p>
+            <p>{c.jury.map((x: string) => userName(s, x)).join(' / ')}</p>
             {['退款给发布者', '放款给作者', '要求补交'].slice(0, c.round === 1 ? 3 : 2).map((v, i) => (
               <div className="between" key={v}>
                 <b>
@@ -300,7 +300,7 @@ export function Finance() {
                   onClick={() =>
                     show(
                       '确认复验通过',
-                      '将结束申诉，向 @' + names[c.author] + ' 支付 ' + money(c.amount) + ' MockUSDC',
+                      '将结束申诉，向 @' + userName(s, c.author) + ' 支付 ' + money(c.amount) + ' MockUSDC',
                       () => act('recheck', { id: view, pass: true }),
                     )
                   }
@@ -339,7 +339,7 @@ export function Finance() {
           <label>
             收款账户
             <select value={payee?.id ?? ''} onChange={(e) => setRecipient(e.target.value)}>
-              <option value="">选择演示账户</option>
+              <option value="">{s.walletAuth ? '选择收款账号' : '选择演示账户'}</option>
               {s.users.filter((person) => person.id !== s.me).map((person) => (
                 <option key={person.id} value={person.id}>{person.name}</option>
               ))}
@@ -396,21 +396,21 @@ export function Finance() {
           <button type="button" onClick={() => toggle(!hide)}>
             {hide ? '显示' : '隐藏'}金额
           </button>
-          <button type="button" className="primary" onClick={() => act('connect')}>
+          {!s.walletAuth && <button type="button" className="primary" onClick={() => act('connect')}>
             {s.disconnected ? '连接' : '断开'}演示钱包
-          </button>
+          </button>}
         </div>
       </div>
       {links}
       {!id && s.mode === 'EVM' && <ExternalWallet />}
       <p>
-        {u.name} · {s.mode} · 本机测试账户 {s.disconnected ? '未连接' : s.address} · USDC 均为 MockUSDC
+        {u.name} · {s.walletAuth ? '登录钱包' : s.mode + ' · 本机测试账户'} {s.disconnected ? '未连接' : s.address} · USDC 均为 MockUSDC
       </p>
       {!s.disconnected && (
         <>
           <div className="pair">
             <section className="card blue">
-              演示账户总资产（USDC）<b className="big num">{fmt(total)} USDC</b>
+              {s.walletAuth ? '模拟账本总资产' : '演示账户总资产'}（USDC）<b className="big num">{fmt(total)} USDC</b>
               <div className="between">
                 {['可用余额', '正常托管', '争议冻结'].map((x, i) => (
                   <div key={x}>

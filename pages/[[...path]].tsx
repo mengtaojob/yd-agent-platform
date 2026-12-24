@@ -1,11 +1,12 @@
 import { cursor, restoreEvents } from '../packages/domain/events'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Head from 'next/head'
 import { Bell } from 'lucide-react'
 import { C, Dialog, Link } from '../apps/web/ui'
 import { Market } from '../apps/web/Market'
 import { Tasks } from '../apps/web/Tasks'
 import { Extras } from '../apps/web/Extras'
+import { useWalletLogin } from '../apps/web/wallet-login'
 import type { Row, State } from '../packages/domain/model'
 const nav = [
   ['/', '智能体市场'],
@@ -18,15 +19,59 @@ const nav = [
 ]
 export async function getServerSideProps() {
   const { isAddress, zeroAddress } = await import('viem')
+  const { walletMode, platformChain } = await import('../packages/storage/platform-mode')
   const author = process.env.YD_COPY_AUTHOR
   const enabled = process.env.YD_WALLET_NETWORK === 'sepolia' && author && isAddress(author) && author !== zeroAddress
   const copyNetwork = enabled
     ? process.env.YD_SEPOLIA_REHEARSAL === 'yes' ? '独立 Anvil 演练' : 'Sepolia 测试网'
     : ''
-  return { props: { copyNetwork } }
+  return { props: { copyNetwork, loginChainId: walletMode ? platformChain() : null } }
 }
 
-export default function Home({ copyNetwork }: { copyNetwork: string }) {
+export default function Page({ copyNetwork, loginChainId }: { copyNetwork: string; loginChainId: number | null }) {
+  return loginChainId ? <PlatformHome networkId={loginChainId} copyNetwork={copyNetwork} /> : <Home copyNetwork={copyNetwork} />
+}
+
+function PlatformHome({ networkId, copyNetwork }: { networkId: number; copyNetwork: string }) {
+  const wallet = useWalletLogin('auth', networkId)
+  const { setSession } = wallet
+  const clearSession = useCallback(() => setSession(undefined), [setSession])
+  if (wallet.signedIn && wallet.address) {
+    return <Home key={wallet.address} copyNetwork={copyNetwork} walletAddress={wallet.address}
+      onUnauthorized={clearSession}
+      signOut={<button type="button" onClick={wallet.signOut} disabled={wallet.busy}>退出登录</button>} />
+  }
+  return (
+    <main className="stack">
+      <Head><title>YD Nexus · 钱包登录</title></Head>
+      <h1>YD Nexus</h1>
+      <section className="card stack">
+        <h2>使用钱包登录</h2>
+        {wallet.address && <code>{wallet.address}</code>}
+        {wallet.address && wallet.chainId !== networkId && <p>请把钱包切换到网络 {networkId}。</p>}
+        {wallet.loadingSession && <p role="status">正在检查登录状态…</p>}
+        <div className="row">
+          <button type="button" onClick={wallet.connect} disabled={wallet.busy || wallet.loadingSession}>连接钱包</button>
+          {wallet.address && (
+            <button type="button" className="primary" onClick={wallet.signIn}
+              disabled={wallet.busy || wallet.loadingSession || wallet.chainId !== networkId}>签名登录</button>
+          )}
+          {wallet.session && <button type="button" onClick={wallet.signOut} disabled={wallet.busy}>退出登录</button>}
+        </div>
+        {wallet.notice && <p role="status">{wallet.notice}</p>}
+      </section>
+    </main>
+  )
+}
+
+class SessionExpired extends Error {}
+
+function Home({ copyNetwork, walletAddress, onUnauthorized, signOut }: {
+  copyNetwork: string
+  walletAddress?: string
+  onUnauthorized?: () => void
+  signOut?: ReactNode
+}) {
   const [s, set] = useState<State>(),
     [path, route] = useState('/'),
     [modal, open] = useState<Row>(),
@@ -58,14 +103,15 @@ export default function Home({ copyNetwork }: { copyNetwork: string }) {
     epoch.current++
     lock(true)
     try {
-      const result = await send(op, data, s)
+      const result = await send(op, data, s, '', walletAddress)
       lastState.current = result.state
       set(result.state)
       if (result.message) toast(result.message)
       if (url || result.url) go(url || result.url)
       return result
     } catch (e: any) {
-      toast(e.message)
+      if (e instanceof SessionExpired) onUnauthorized?.()
+      else toast(e.message)
     } finally {
       lock(false)
       pending.current = false
@@ -88,8 +134,8 @@ export default function Home({ copyNetwork }: { copyNetwork: string }) {
         const version = epoch.current
         const previous = lastState.current
         const active = /^\/tasks\/([^/]+)/.exec(location.pathname)?.[1] || ''
-        let x = await send('state', {}, undefined, cursor(previous, active))
-        if (!restoreEvents(x.state, previous)) x = await send('state', {})
+        let x = await send('state', {}, undefined, cursor(previous, active), walletAddress)
+        if (!restoreEvents(x.state, previous)) x = await send('state', {}, undefined, '', walletAddress)
         if (alive && !pending.current && version === epoch.current) {
           if (
             !previous ||
@@ -102,8 +148,10 @@ export default function Home({ copyNetwork }: { copyNetwork: string }) {
           }
           fail(false)
         }
-      } catch {
-        fail(true)
+      } catch (error) {
+        if (!alive) return
+        if (error instanceof SessionExpired) onUnauthorized?.()
+        else fail(true)
       } finally {
         loading = false
       }
@@ -115,7 +163,7 @@ export default function Home({ copyNetwork }: { copyNetwork: string }) {
       clearInterval(interval)
       removeEventListener('popstate', back)
     }
-  }, [])
+  }, [onUnauthorized, walletAddress])
   useEffect(() => {
     open((current) =>
       current?.user === s?.me && current?.generation === s?.generation ? current : undefined,
@@ -125,7 +173,7 @@ export default function Home({ copyNetwork }: { copyNetwork: string }) {
     return (
       <main>
         <h1>YD Nexus</h1>
-        <div className="skeleton">{offline ? '本机服务连接失败，正在重连…' : '正在读取演示环境…'}</div>
+        <div className="skeleton">{offline ? '本机服务连接失败，正在重连…' : walletAddress ? '正在读取账号…' : '正在读取演示环境…'}</div>
       </main>
     )
   const [, area, id, view] = path.split('?')[0].split('/'),
@@ -166,10 +214,11 @@ export default function Home({ copyNetwork }: { copyNetwork: string }) {
               <Bell size={16} aria-label="消息中心" />
               {!!count && <b>{count}</b>}
             </Link>
-            <span className="tag">{s.mode === 'SIM' ? '演示环境' : '本机 EVM'}</span>
+            <span className="tag">{walletAddress ? '钱包账户' : s.mode === 'SIM' ? '演示环境' : '本机 EVM'}</span>
             <Link cls="pill" to="/me">
-              {u.name === '发布者' ? '演示账户' : u.name}
+              {!walletAddress && u.name === '发布者' ? '演示账户' : u.name}
             </Link>
+            {signOut}
           </div>
         </div>
       </header>
@@ -191,7 +240,7 @@ export default function Home({ copyNetwork }: { copyNetwork: string }) {
     </C.Provider>
   )
 }
-async function send(op: string, data: Row, state?: State, after = ''): Promise<Row> {
+async function send(op: string, data: Row, state?: State, after = '', walletAddress?: string): Promise<Row> {
   const task = state?.tasks.find((t) => t.id === data.id)
   const body = task
     ? { ...data, expectedVersion: op === 'save' ? (data.version ?? 1) : (task.version ?? 1) }
@@ -207,10 +256,17 @@ async function send(op: string, data: Row, state?: State, after = ''): Promise<R
         body: JSON.stringify(body),
       }
     : { cache: 'no-store', headers: after ? { 'x-yd-events': after } : {} }
+  if (walletAddress) {
+    const headers = new Headers(init.headers)
+    headers.set('x-yd-wallet', walletAddress)
+    init.headers = headers
+  }
   // 仅传输失败时用原键重试，避免丢响应导致第二次购买。
   async function request() {
     const response = await fetch('/api/' + op, init)
+    if (walletAddress && response.status === 401) throw new SessionExpired()
     const x = await response.json()
+    if (walletAddress && response.ok && x.state?.address !== walletAddress) throw new SessionExpired()
     if (!response.ok) throw Error(x.message || '请求未完成')
     return x
   }

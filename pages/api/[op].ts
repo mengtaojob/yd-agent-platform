@@ -5,10 +5,14 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { randomUUID, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { db, one, sql, read, tx, blocked, chain, reset, save } from '../../packages/storage/db'
-import { check, get, snapshot } from '../../packages/domain/core'
+import { check, get, snapshot, walletScene } from '../../packages/domain/core'
 import { call } from '../../packages/agent-sdk/gateway'
 import { command, endpoint } from '../../packages/domain/actions'
 import type { Row } from '../../packages/domain/model'
+import { platformRequest, platformSession } from '../../packages/storage/platform-auth'
+import { platformOrigin, walletMode } from '../../packages/storage/platform-mode'
+
+const demoActions = new Set(['switch', 'scene', 'connect', 'reset', 'clock', 'vote'])
 export default async function api(req: NextApiRequest, res: NextApiResponse) {
   const trace = randomUUID(),
     op = String(req.query.op),
@@ -16,12 +20,16 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
     key = req.headers['idempotency-key']
   res.setHeader('Cache-Control', 'no-store')
   try {
-    check(
-      /^127\.0\.0\.1:\d+$/.test(req.headers.host || '') ||
-        /^localhost:\d+$/.test(req.headers.host || ''),
-      '仅限本机',
-    )
-    check(!req.headers.origin || req.headers.origin === 'http://' + req.headers.host, '来源不符')
+    const auth = walletMode ? platformSession(req) : undefined
+    const unauthorized = () => res.status(401).json({ message: '请先签名登录平台账号。' })
+    if (walletMode) {
+      if (!platformRequest(req, req.method !== 'GET')) return res.status(403).json({ message: '请求来源无效。' })
+      if (!auth || (req.headers['x-yd-wallet'] && req.headers['x-yd-wallet'] !== auth.address)) return unauthorized()
+      if (demoActions.has(op)) return res.status(403).json({ message: '此操作仅在演示模式开放。' })
+    } else {
+      check(/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host || ''), '仅限本机')
+      check(!req.headers.origin || req.headers.origin === 'http://' + req.headers.host, '来源不符')
+    }
     check(
       op === 'state'
         ? req.method === 'GET'
@@ -32,13 +40,15 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
             req.headers['content-type']?.startsWith('application/json'),
       '缺少幂等键或方法不符',
     )
-    let sid = req.cookies[sessionName(req.headers.host, 'yd')] || ''
-    if (!one('SELECT id FROM sessions WHERE id=?', sid)) {
+    let sid = auth?.id ?? req.cookies[sessionName(req.headers.host, 'yd')] ?? ''
+    if (!auth && !one('SELECT id FROM sessions WHERE id=?', sid)) {
       sid = randomUUID()
       sql('INSERT INTO sessions(id,user,scene) VALUES(?,?,?)', sid, 'mint', chain ? '本机链' : '快照')
       res.setHeader('Set-Cookie', sessionName(req.headers.host, 'yd') + '=' + sid + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800')
     }
-    const session = () => one('SELECT * FROM sessions WHERE id=?', sid)!
+    const session = () => auth
+      ? { user: auth.user, scene: walletScene, disconnected: 0 }
+      : one('SELECT * FROM sessions WHERE id=?', sid)!
     check(!op.startsWith('_'))
     let sample = ''
     if (op === 'probe') {
@@ -47,6 +57,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       sample = JSON.stringify({ request: b, response: await call(port, d.endpoint.split('/').pop(), b) })
     }
     let chainScope: string | undefined
+    if (auth && !platformSession(req)) return unauthorized()
     const result = tx(() => {
       const { user, scene, disconnected } = session(),
         s = read(scene)
@@ -127,27 +138,33 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
         check(!rejected, rejected)
       }
     }
+    if (auth && !platformSession(req)) return unauthorized()
     check(session().user === user && session().scene === scene, '会话已切换，请刷新查看结果')
     const state = tx(() => {
       const now = Date.now()
-      sql(
-        'INSERT INTO presence VALUES(?,?) ON CONFLICT(sid) DO UPDATE SET at=excluded.at WHERE presence.at < excluded.at-2000',
-        sid,
-        now,
-      )
-      const online = new Set(
-        db
-          .prepare(
-            'SELECT DISTINCT user FROM sessions JOIN presence ON sid=sessions.id WHERE scene=? AND at>?',
+      const dataOnline = auth
+        ? db.prepare(
+            `SELECT DISTINCT w.account_id AS user FROM account_sessions s JOIN account_wallets w
+             ON w.address=s.address WHERE s.origin=? AND s.last_seen>? AND s.expires>?`,
           )
-          .all(scene, now - 8000)
+        : db.prepare('SELECT DISTINCT user FROM sessions JOIN presence ON sid=sessions.id WHERE scene=? AND at>?')
+      if (auth) {
+        sql('UPDATE account_sessions SET last_seen=? WHERE id=? AND last_seen<?', now, sid, now - 2000)
+      } else {
+        sql(
+          'INSERT INTO presence VALUES(?,?) ON CONFLICT(sid) DO UPDATE SET at=excluded.at WHERE presence.at < excluded.at-2000',
+          sid, now,
+        )
+      }
+      const online = new Set(
+        (auth ? dataOnline.all(platformOrigin().origin, now - 8000, now) : dataOnline.all(scene, now - 8000))
           .map((row) => row.user),
       )
       const data = snapshot(read(scene), user, !!disconnected)
       for (const room of data.rooms) room.online = room.seats.filter((who: string) => online.has(who))
       return data
     })
-    if (user === 'ops') {
+    if (state.operator) {
       // 健康探测在数据库锁外并行进行，只访问内置进程。
       state.services = await Promise.all(
         [4711, 4712, 4713, 4714, 4715, ...(process.env.YD_DRAMA === 'yes' ? [4717] : [])].map(
@@ -166,6 +183,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       )
       state.online = one('SELECT count(*) n FROM workers WHERE at>?', Date.now() - 5000)?.n
     }
+    if (auth && !platformSession(req)) return unauthorized()
     if (op === 'state') trimEvents(state, req.headers['x-yd-events'])
     state.confirming = blocked(scene)
     res.json({ ...result, state })
