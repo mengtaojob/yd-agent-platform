@@ -1,3 +1,4 @@
+/* 主站全局样式，由 pages/_app.tsx 加载。 */
 * {
   box-sizing: border-box;
 }
@@ -87,6 +88,7 @@ a:hover {
 .btn:hover {
   text-decoration: none;
 }
+/* 主站顶部栏、导航及通知入口。 */
 header {
   background: white;
   border-bottom: 1px solid #e2e8f0;
@@ -192,6 +194,7 @@ form,
 .tight {
   gap: 8px;
 }
+/* 市场列表、任务详情和编辑表单共用的网格布局。 */
 .grid,
 .split,
 .pair,
@@ -312,6 +315,7 @@ dialog,
   padding: 4px 10px;
   font-size: 13px;
 }
+/* Market 与任务大厅使用的 Agent 卡片。 */
 .agent {
   padding: 0;
   overflow: hidden;
@@ -448,6 +452,7 @@ th {
   color: #475569;
   background: #f8fafc;
 }
+/* ui.Dialog 的弹窗、遮罩及其后的全局提示样式。 */
 dialog {
   color: inherit;
   width: min(620px, 96vw);
@@ -468,6 +473,7 @@ dialog::backdrop {
   z-index: 88;
   max-width: 90vw;
 }
+/* Sphere 的三维空间容器、画布和席位标签。 */
 .space {
   position: relative;
   background: radial-gradient(ellipse at center, #1b2750, #060c21);
@@ -514,6 +520,7 @@ dialog::backdrop {
   text-align: center;
   padding: 40px;
 }
+/* Flow 协作画布的节点及依赖连线。 */
 .dag {
   height: 320px;
   background: radial-gradient(#cbd5e1 1px, transparent 1px) 0 0/16px 16px;
@@ -560,6 +567,7 @@ svg {
   outline: 3px solid #818cf8;
   outline-offset: 2px;
 }
+/* 中等视口缩减列数，窄屏进一步调整导航和表单。 */
 @media (max-width: 1000px) {
   .bar {
     padding: 10px 0;

@@ -4,6 +4,7 @@ import { useUI, Field, Link, Badge } from './ui'
 import { Finance } from './Finance'
 import { Social } from './Social'
 import { Flow } from './Flow'
+/** 渲染当前用户的工作区导航。 */
 export const WorkLinks = () => {
   const { s } = useUI()
   return (
@@ -16,6 +17,7 @@ export const WorkLinks = () => {
     </div>
   )
 }
+/** 展示 Agent 注册、评测和雇佣等工作区页面。 */
 export function Extras() {
   const { path, s, id, view, act, show } = useUI(),
     area = path.split('/')[1],
@@ -41,6 +43,7 @@ export function Extras() {
   if (['wallet', 'dao', 'bills'].includes(area)) return <Finance />
   if (['ops', 'workflows'].includes(area)) return <Flow />
   if (!['workspace', 'agents'].includes(area)) return <Social />
+  // k 为字段键，label 为名称，type/options 决定输入控件。
   const f = (k: string, label: string, type = 'text', options?: any) => (
     <Field {...{ k, label, data: d, set, type, options }} />
   )

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { bj, graph, type Row } from '../../packages/domain/model'
 import { WorkLinks } from './Extras'
 import { Link, useUI, Badge } from './ui'
+/** 展示 Agent a 的人工评测复核内容及运营操作。 */
 function Review({ a }: { a: Row }) {
   const { act, show, busy } = useUI()
   const [reason, setReason] = useState('')
@@ -50,6 +51,7 @@ function Review({ a }: { a: Row }) {
     </section>
   )
 }
+/** 以 policy 版本初始化派单规则表单，并随请求提交该版本。 */
 function Settings({ policy }: { policy: Policy }) {
   const { act, show, busy } = useUI()
   const [data, set] = useState(policy)
@@ -91,6 +93,7 @@ function Settings({ policy }: { policy: Policy }) {
     </details>
   )
 }
+/** 展示 Agent a 的服务状态和运营可执行动作。 */
 function ServiceControl({ a }: { a: Row }) {
   const { act, show, busy } = useUI()
   const [reason, set] = useState('')
@@ -130,6 +133,7 @@ function ServiceControl({ a }: { a: Row }) {
     </div>
   )
 }
+/** 从 Worker 作业和任务快照汇总运营健康指标。 */
 function Health() {
   const { s } = useUI()
   const attempts = s.jobs.filter((j) => ['执行', '延迟重试'].includes(j.type) && j.ms != null)
@@ -168,6 +172,7 @@ function Health() {
     </section>
   )
 }
+/** 协作画布和运行详情入口，对应 workflow.ts 的保存、校验和调度命令。 */
 export function Flow() {
   const { s, u, path, id, view, act, show } = useUI(),
     [nodes, update] = useState<Row[]>(u.graph || graph()),

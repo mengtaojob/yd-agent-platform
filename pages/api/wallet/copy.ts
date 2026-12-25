@@ -13,6 +13,7 @@ const abi = parseAbi([
   'function tasks(address,uint256) view returns (address,uint64,uint8,address,uint256,string)',
 ])
 
+/** TaskWallet 的文案交付接口。req.body 提供 owner、链上订单 id 和只读开关 readOnly，res 返回成稿或处理状态。 */
 export default async function copy(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store')
   const host = req.headers.host ?? ''
@@ -58,6 +59,7 @@ export default async function copy(req: NextApiRequest, res: NextApiResponse) {
       (await client.getChainId()) !== sepolia.id
     )
       throw Error('部署不符')
+    /** 在固定区块读取当前订单，核对作者、代币和金额后提取链上简报。 */
     async function load() {
       const block = await client.getBlock()
       const [payee, deadline, state, token, amount, title] = await client.readContract({
@@ -93,6 +95,7 @@ export default async function copy(req: NextApiRequest, res: NextApiResponse) {
     if (saved?.result) return res.json(JSON.parse(String(saved.result)))
     if (!task.open || req.body.readOnly === true) return res.json({ closed: true })
     const now = Date.now()
+    // 同一订单只保留一份执行租约，超过三分钟的未完成租约可重领。
     const claim = sql(
       `INSERT INTO copy_deliveries(task,lease,started) VALUES(?,?,?)
       ON CONFLICT(task) DO UPDATE SET lease=excluded.lease,started=excluded.started

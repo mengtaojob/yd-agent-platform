@@ -15,6 +15,7 @@ type Quote = Awaited<ReturnType<typeof quoteSwap>>
 type Submitted = { hash: Hex; pool: Address; output: SwapAsset }
 const explorer = 'https://sepolia.etherscan.io/'
 
+/** 从本地存储键 key 读取待核验的兑换交易。 */
 function readSubmitted(key: string): Submitted | undefined {
   try {
     const value = JSON.parse(localStorage.getItem(key) || 'null')
@@ -24,6 +25,7 @@ function readSubmitted(key: string): Submitted | undefined {
   }
 }
 
+/** YD 与 MockUSDC 的 Sepolia 兑换页，报价和 calldata 由 sepolia-swap 提供。 */
 export function SepoliaSwap() {
   const { s } = useUI()
   const owner = s.address as Address
@@ -52,6 +54,7 @@ export function SepoliaSwap() {
     return () => { active = false }
   }, [owner])
 
+  /** action 指定询价、兑换或核对已有回执。 */
   async function run(action: 'quote' | 'swap' | 'receipt') {
     const provider = injectedWallet()
     if (!provider || busy) return
@@ -59,6 +62,7 @@ export function SepoliaSwap() {
     const wallet = createWalletClient({ account: owner, chain: sepolia, transport: custom(provider) })
     setBusy(true)
     setMessage('')
+    /** 验证钱包仍连接登录地址和 Sepolia，供签名前后复用。 */
     async function checkWallet() {
       const [chainId, accounts, session] = await Promise.all([
         client.getChainId(), wallet.getAddresses(), requestWallet('auth', 'session'),
@@ -67,15 +71,17 @@ export function SepoliaSwap() {
         throw Error('请用当前登录地址连接 Sepolia 后重试。')
       }
     }
+    /** 保存待确认交易 value，省略时移除本地记录。 */
     function remember(value?: Submitted) {
       setSubmitted(value)
       try {
         if (value) localStorage.setItem(key, JSON.stringify(value))
         else localStorage.removeItem(key)
       } catch {
-        // The submitted hash remains visible in this page and in the wallet activity.
+        // 本地存储不可用时，仍可在当前页面和钱包活动中查看哈希。
       }
     }
+    /** 用 tx 中的哈希查询回执并核对代币从流动性池转入当前钱包的日志，确认后刷新余额。 */
     async function confirm(tx: Submitted) {
       setMessage('等待兑换交易确认…')
       const receipt = await client.waitForTransactionReceipt({ hash: tx.hash, timeout: 180000 })
@@ -114,6 +120,7 @@ export function SepoliaSwap() {
       if (!quote || submitted || quote.tokenIn !== swapTokens[asset].address || quote.amountIn !== units) {
         throw Error('请先获取当前兑换的报价。')
       }
+      /** 按链上区块时间检查报价 current 是否过期，授权后再次执行。 */
       async function checkQuote(current: Quote) {
         if ((await client.getBlock()).timestamp >= current.deadline) {
           setQuote(undefined)

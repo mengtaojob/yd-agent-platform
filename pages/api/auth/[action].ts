@@ -7,6 +7,7 @@ import { platformChain, platformOrigin, walletMode } from '../../../packages/sto
 import { challengeLifetime, randomId, sessionLifetime, validWalletSignature, walletChallenge } from '../../../packages/storage/wallet-signature'
 import { walletScene } from '../../../packages/domain/core'
 
+/** 主站钱包认证，对应 useWalletLogin('auth')。req 提供动作、账户或签名，res 返回会话和 Cookie。 */
 export default async function auth(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store')
   if (!walletMode) return res.status(404).end()
@@ -23,6 +24,7 @@ export default async function auth(req: NextApiRequest, res: NextApiResponse) {
   const origin = platformOrigin().origin
   const challengeId = platformToken(req, 'challenge')
   const sessionId = platformToken(req, 'session')
+  // address 为签名钱包，chainId 必须匹配主站配置的登录链。
   if (action === 'challenge') {
     const { address, chainId } = req.body ?? {}
     if (typeof address !== 'string' || !isAddress(address) || getAddress(address) === zeroAddress || chainId !== platformChain()) {
@@ -43,6 +45,7 @@ export default async function auth(req: NextApiRequest, res: NextApiResponse) {
     return res.json({ message })
   }
 
+  // signature 由钱包签署 challenge 返回的原文，服务端核验后一次性消费挑战。
   if (action === 'login') {
     const challenge = one(
       'SELECT address,message FROM account_challenges WHERE id=? AND origin=? AND chain_id=? AND expires>?',
@@ -53,6 +56,7 @@ export default async function auth(req: NextApiRequest, res: NextApiResponse) {
     }
     const token = randomId()
     const address = getAddress(challenge.address)
+    // 首次登录同时建立平台账户、钱包映射、领域用户和会话。
     const accountId = tx(() => {
       const now = Date.now()
       if (!sql('DELETE FROM account_challenges WHERE id=? AND origin=? AND expires>?', challengeId, origin, now).changes) return

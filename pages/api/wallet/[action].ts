@@ -8,6 +8,7 @@ import { sepoliaConfig } from '../../../packages/storage/sepolia.mjs'
 import { sepoliaWalletStore } from '../../../packages/storage/sepolia-wallet'
 
 import { challengeLifetime, randomId, sessionLifetime, validWalletSignature, walletChallenge } from '../../../packages/storage/wallet-signature'
+/** 生成外部钱包 Cookie，name 为名称，value 为令牌，maxAge 为有效秒数。 */
 const cookie = (name: string, value: string, maxAge: number) =>
   name + '=' + value + '; Path=/api/wallet; HttpOnly; SameSite=Strict; Max-Age=' + maxAge
 const sepoliaWallet = process.env.YD_WALLET_NETWORK === 'sepolia' ? sepoliaConfig() : undefined
@@ -19,6 +20,7 @@ const rpc = createPublicClient({
 })
 const ydAbi = parseAbi(['function balanceOf(address owner) view returns (uint256)'])
 
+/** ExternalWallet 的接口。req 包含会话、链或签名参数，res 返回认证结果或链上余额快照。 */
 export default async function wallet(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store')
   const host = req.headers.host ?? ''
@@ -45,6 +47,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
         return res.status(503).json({ message: '测试链或 YD 合约配置不匹配。' })
       }
       const block = await rpc.getBlock()
+      // 公开 Sepolia 取安全区块哈希，供客户端核对钱包与平台节点。
       const networkBlock = sepoliaWallet && !sepoliaWallet.rehearsal ? await rpc.getBlock({ blockTag: 'safe' }) : block
       const balance = await rpc.readContract({
         address: token,
@@ -76,6 +79,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
   ) {
     return res.status(403).json({ message: '请求来源或方法无效。' })
   }
+  // address 和 chainId 表示当前钱包账户及网络；copyOnly 用于选择签名 URI。
   if (action === 'challenge') {
     const { address, chainId } = req.body ?? {}
     if (typeof address !== 'string' || !isAddress(address) || chainId !== network.id) {
@@ -94,6 +98,7 @@ export default async function wallet(req: NextApiRequest, res: NextApiResponse) 
     res.setHeader('Set-Cookie', cookie(sessionName(host, 'yd_wallet_challenge'), id, challengeLifetime))
     return res.json({ message })
   }
+  // 用 req.body.signature 核验先前保存的签名挑战。
   if (action === 'login') {
     const signature = req.body?.signature
     const challenge = one(

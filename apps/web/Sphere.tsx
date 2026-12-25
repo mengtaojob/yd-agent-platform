@@ -10,6 +10,7 @@ const colors: Row = {
   超时待重试: '#ef4444',
   最终入选: '#f59e0b',
 }
+/** 按任务 task 的席位和状态渲染交付空间。 */
 export function Sphere({ task }: { task: Task }) {
   const { s, show } = useUI(),
     root = useRef<HTMLDivElement>(null),
@@ -35,6 +36,7 @@ export function Sphere({ task }: { task: Task }) {
     }
     const el = root.current,
       positions: Row[] = JSON.parse(sig)
+    /** 延迟加载 Three.js 并创建场景，组件卸载时释放渲染资源。 */
     async function draw() {
       const T = await import('three')
       if (stopped) return

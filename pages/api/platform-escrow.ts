@@ -7,9 +7,11 @@ import { db, one, sql } from '../../packages/storage/db'
 import { platformRequest, platformSession } from '../../packages/storage/platform-auth'
 import { walletMode } from '../../packages/storage/platform-mode'
 
+/** 用平台任务 ID id 查找 SQLite 记录，忽略非字符串输入。 */
 const task = (id: unknown) =>
   typeof id === 'string' ? one('SELECT * FROM platform_chain_tasks WHERE id=?', id) as ChainTask | undefined : undefined
 
+/** PlatformTasks 的接口。req 提供平台任务 ID 和动作参数，res 返回可见任务及链上核验结果。 */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store')
   if (!walletMode) return res.status(404).end()
@@ -32,6 +34,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
        ORDER BY created DESC`,
     ).all(session.address, session.address) })
   }
+  // delivery 为作者交付正文，仅允许有效托管期内提交一次。
   if (write && action === 'delivery' && current) {
     if (current.author !== session.address) return res.status(403).json({ message: '仅指定作者可以交付。' })
     if (typeof delivery !== 'string' || !delivery.trim() || delivery.length > 4000) {
@@ -55,6 +58,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!platformSession(req)) return res.status(401).json({ message: '请重新登录。' })
       return res.json({ task: task(current.id), network, warning: network ? undefined : '暂时无法读取链上余额。' })
     }
+    // title 与 brief 为标题和要求，author 为已注册钱包，minutes 为交付时长。
     if (action === 'create') {
       if (typeof title !== 'string' || !title.trim() || title.length > 100 ||
           typeof brief !== 'string' || !brief.trim() || brief.length > 2000 ||
@@ -74,6 +78,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       )
       return res.status(201).json({ task: task(key) })
     }
+    // 以固定区块中的 count 计算下一订单序号，供钱包 post 使用。
     if (action === 'prepare' && current) {
       if (current.owner !== session.address) return res.status(403).json({ message: '仅发单人可以托管。' })
       if (current.postHash || current.escrow !== deployment.escrow || current.token !== deployment.token) {
@@ -99,6 +104,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ message: '无效的交易哈希。' })
     }
     if (current.owner !== session.address) return res.status(403).json({ message: '仅发单人可以同步交易。' })
+    // confirm 携带钱包交易 hash，服务端核对 Posted 或 Settled 后再更新平台任务。
     const txHash = hash.toLowerCase() as Hex
     if (current.postHash === txHash || current.settleHash === txHash) return res.json({ task: current })
     if (current.result) return res.status(409).json({ message: '此订单已结算。' })

@@ -13,6 +13,7 @@ type Position = Awaited<ReturnType<typeof aaveBalances>>
 type Submitted = { hash: Hex; action: AaveAction; amount: string }
 const explorer = 'https://sepolia.etherscan.io/'
 
+/** 从本地存储键 key 恢复并校验尚未确认的 Aave 交易。 */
 function readSubmitted(key: string): Submitted | undefined {
   try {
     const entry = JSON.parse(localStorage.getItem(key) || 'null')
@@ -23,6 +24,7 @@ function readSubmitted(key: string): Submitted | undefined {
   }
 }
 
+/** Aave ETH 存取页面，通过 auth 会话锁定钱包，通过 sepolia-aave 校验合约及事件。 */
 export function SepoliaAave() {
   const { s } = useUI()
   const owner = s.address as Address
@@ -47,6 +49,7 @@ export function SepoliaAave() {
     return () => { active = false }
   }, [owner])
 
+  /** action 指定存入、取回或复查回执，存取金额来自页面输入。 */
   async function run(action: AaveAction | 'receipt') {
     const provider = injectedWallet()
     if (busy || !provider) return
@@ -57,6 +60,7 @@ export function SepoliaAave() {
     const gateway = { address: aaveSepolia.gateway, abi: aaveGatewayAbi }
     const aToken = { address: aaveSepolia.aWeth, abi: erc20Abi }
 
+    /** 核对钱包链 ID、当前地址及平台登录地址。 */
     async function checkWallet() {
       const [chainId, addresses, session] = await Promise.all([
         client.getChainId(), wallet.getAddresses(), requestWallet('auth', 'session'),
@@ -65,15 +69,17 @@ export function SepoliaAave() {
         throw Error('请用登录地址连接 Sepolia 后重试。')
       }
     }
+    /** 保存待核验交易 entry，省略时清除交易记录。 */
     function remember(entry?: Submitted) {
       setPending(entry)
       try {
         if (entry) localStorage.setItem(storageKey, JSON.stringify(entry))
         else localStorage.removeItem(storageKey)
       } catch {
-        // The explorer link remains visible while the page is open.
+        // 本地存储不可用时，当前页面仍可展示区块浏览器链接。
       }
     }
+    /** 按 entry 的哈希、方向和最小单位金额等待并核对回执，再刷新持仓。 */
     async function confirm(entry: Submitted) {
       setNotice('等待 Aave 交易确认…')
       const receipt = await client.waitForTransactionReceipt({ hash: entry.hash, timeout: 180000 })
@@ -104,6 +110,7 @@ export function SepoliaAave() {
       await checkSepoliaAave(client)
       const balances = await aaveBalances(client, owner)
       let hash: Hex
+      // depositETH 的 value 为发送的 wei，owner 接收 aWETH，推荐码传 0。
       if (action === 'supply') {
         if (balances.eth <= value) throw Error('Sepolia ETH 余额不足，请预留 Gas。')
         const { request } = await client.simulateContract({
@@ -112,6 +119,7 @@ export function SepoliaAave() {
         hash = await wallet.writeContract(request)
       } else {
         if (balances.supplied < value) throw Error('aWETH 持仓不足。')
+        // withdrawETH 会从钱包转入 aWETH，先按本次取回量检查限额。
         const allowance = await client.readContract({
           ...aToken, functionName: 'allowance', args: [owner, aaveSepolia.gateway],
         })

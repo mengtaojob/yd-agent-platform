@@ -7,8 +7,10 @@ import { injectedWallet, requestWallet, useWalletLogin } from './wallet-login'
 
 const transferAbi = parseAbi(['function transfer(address to, uint256 amount) returns (bool)'])
 
+/** 调用 /api/wallet 的 action，data 为可选的 JSON 请求体。 */
 const walletRequest = (action: string, data?: object) => requestWallet('wallet', action, data)
 
+/** 外部钱包面板。networkId 指定链，networkName 用于展示，copyOnly 将托管面板限制为文案订单。 */
 export function ExternalWallet({ networkId = foundry.id, networkName = '本地网络', copyOnly = false }: {
   copyOnly?: boolean
   networkId?: number
@@ -21,6 +23,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
   const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
   const [sent, setSent] = useState<{ address: Address; hash: string }>()
+  /** 用表单收款地址和整数 YD 金额提交 ERC-20 转账，签名前比对钱包与平台的区块。 */
   async function sendYD() {
     const provider = injectedWallet()
     if (!signedIn || !provider || !address) return
@@ -85,6 +88,7 @@ export function ExternalWallet({ networkId = foundry.id, networkName = '本地�
     if (!signedIn) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    /** 定期读取 /api/wallet/balance 快照，遇到未授权响应时清除前端会话。 */
     async function refresh() {
       try {
         const response = await fetch('/api/wallet/balance', { signal: controller.signal })

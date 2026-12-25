@@ -12,7 +12,9 @@ import type { Row } from '../../packages/domain/model'
 import { platformRequest, platformSession } from '../../packages/storage/platform-auth'
 import { platformOrigin, walletMode } from '../../packages/storage/platform-mode'
 
+// 只允许演示会话调用的动作名。
 const demoActions = new Set(['switch', 'scene', 'connect', 'reset', 'clock', 'vote'])
+/** 主站 send 的 API 入口。req 提供路由动作 op、请求体及幂等键，res 返回操作结果和用户快照。 */
 export default async function api(req: NextApiRequest, res: NextApiResponse) {
   const trace = randomUUID(),
     op = String(req.query.op),
@@ -46,6 +48,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
       sql('INSERT INTO sessions(id,user,scene) VALUES(?,?,?)', sid, 'mint', chain ? '本机链' : '快照')
       res.setHeader('Set-Cookie', sessionName(req.headers.host, 'yd') + '=' + sid + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800')
     }
+    // 将钱包账户与演示 Cookie 解析成统一的用户、场景及连接状态。
     const session = () => auth
       ? { user: auth.user, scene: walletScene, disconnected: 0 }
       : one('SELECT * FROM sessions WHERE id=?', sid)!
@@ -58,6 +61,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
     }
     let chainScope: string | undefined
     if (auth && !platformSession(req)) return unauthorized()
+    // 幂等记录与业务变更在一个事务内写入，scope 包含场景代次、用户与会话。
     const result = tx(() => {
       const { user, scene, disconnected } = session(),
         s = read(scene)
@@ -116,6 +120,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
             ].includes(op),
           '请在钱包连接演示账户',
         )
+        // 对应页面 send 发来的任务版本，避免按过期的预算或交付要求操作。
         if (d.expectedVersion != null) {
           const t = s.tasks.find((t) => t.id === d.id)
           check(t && (t.version ?? 1) === d.expectedVersion, '任务内容已变更，请重新核对预算与交付要求')
@@ -140,6 +145,7 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
     }
     if (auth && !platformSession(req)) return unauthorized()
     check(session().user === user && session().scene === scene, '会话已切换，请刷新查看结果')
+    // 合并最近在线信息，按当前用户过滤后生成前端状态。
     const state = tx(() => {
       const now = Date.now()
       const dataOnline = auth

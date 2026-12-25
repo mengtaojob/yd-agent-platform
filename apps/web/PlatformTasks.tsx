@@ -9,11 +9,13 @@ import { injectedWallet } from './wallet-login'
 import { Link, useUI } from './ui'
 
 const route = '/tasks/onchain'
+/** 将链上任务 task 的发单、交付及结算状态映射到界面文案。 */
 const status = (task: ChainTask) =>
   task.result === 'paid' ? '已付款' : task.result === 'refunded' ? '已退款' :
     task.delivery ? '待验收' : task.postHash ? '已托管' : '草稿'
 
 type TaskResponse = { task: ChainTask; network?: ChainTaskNetwork; warning?: string }
+/** 请求平台托管接口。owner 为当前登录地址，id 为平台任务号，data 为可选写入载荷。 */
 async function request(owner: Address, id?: string, data?: object) {
   const response = await fetch('/api/platform-escrow' + (id ? '?id=' + encodeURIComponent(id) : ''), {
     headers: { 'x-yd-wallet': owner, 'content-type': 'application/json' },
@@ -24,6 +26,7 @@ async function request(owner: Address, id?: string, data?: object) {
   return result
 }
 
+/** 主站链上托管工作台。taskId 有值时读取具体任务，否则展示任务列表与创建入口。 */
 export function PlatformTasks({ taskId }: { taskId: string }) {
   const { s, go } = useUI()
   const owner = s.address as Address
@@ -48,6 +51,7 @@ export function PlatformTasks({ taskId }: { taskId: string }) {
     if (pending) return
     let active = true
     let timer: ReturnType<typeof setTimeout>
+    /** 定时刷新当前任务或列表，并同步 /api/platform-escrow 返回的网络快照。 */
     async function refresh() {
       try {
         const result = await request(owner, taskId)
@@ -72,6 +76,7 @@ export function PlatformTasks({ taskId }: { taskId: string }) {
     }
   }, [owner, taskId, pending])
 
+  /** 执行异步界面操作 action，并统一处理加载和错误状态。 */
   async function run(action: () => Promise<void>) {
     if (pending) return
     setPending(true)
@@ -86,6 +91,7 @@ export function PlatformTasks({ taskId }: { taskId: string }) {
     }
   }
 
+  /** 把链上交易 txHash 提交给平台确认接口，更新当前任务。 */
   async function sync(txHash: string) {
     await request(owner, taskId, { action: 'confirm', hash: txHash.trim() })
     localStorage.removeItem(hashKey)
@@ -93,6 +99,7 @@ export function PlatformTasks({ taskId }: { taskId: string }) {
     setMessage('链上交易已确认。')
   }
 
+  /** action 选择托管、验收付款或超期退款，并由连接的钱包提交。 */
   async function transact(action: 'post' | 'accept' | 'refund') {
     const provider = injectedWallet()
     if (!task || !provider || !isOwner) throw Error('请连接发单钱包。')
@@ -105,6 +112,7 @@ export function PlatformTasks({ taskId }: { taskId: string }) {
     if (!chain) throw Error('暂时无法核对 Sepolia 部署。')
     const chainState = live.task
     const contract = { address: chain.escrow, abi: taskEscrowAbi }
+    /** 用服务端返回的网络快照 snapshot 核对钱包账户、网络及区块哈希。 */
     async function check(snapshot: ChainTaskNetwork) {
       if (snapshot.escrow !== task!.escrow || snapshot.token !== task!.token ||
           await client.getChainId() !== sepolia.id || (await wallet.getAddresses())[0] !== owner ||

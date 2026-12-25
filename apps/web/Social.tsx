@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useUI, Link, Tabs, SearchBox } from './ui'
 import { names, userName, bj, type Row } from '../../packages/domain/model'
 import { WorkLinks } from './Extras'
+/** 按主站路由渲染个人中心、通知、社区及办公室。 */
 export function Social() {
   const { s, u, id, view, path, act, show } = useUI(),
     [q, input] = useState(''),
@@ -11,6 +12,7 @@ export function Social() {
     [to, reply] = useState(''),
     [zoom, z] = useState(1)
   const area = path.split('/')[1],
+    // x 为用户 ID，查不到公开昵称时显示 ID。
     nick = (x: string) => s.users.find((a) => a.id === x)?.name || x
   if (area === 'me')
     return (
@@ -467,6 +469,7 @@ export function Social() {
     </>
   )
 }
+/** 提交社区动态，可附加当前用户获选的作品。 */
 function Post() {
   const { act, s } = useUI(),
     [q, set] = useState(''),

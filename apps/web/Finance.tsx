@@ -4,6 +4,7 @@ import { Link, useUI, SearchBox, Tabs, Badge } from './ui'
 import { ExternalWallet } from './ExternalWallet'
 import { SepoliaAave } from './SepoliaAave'
 import { SepoliaSwap } from './SepoliaSwap'
+/** 钱包、账单与 DAO 的路由视图，域内操作交给 economy，测试网交易由对应钱包组件处理。 */
 export function Finance() {
   const { s, u, act, show, path, id, view } = useUI(),
     [hide, toggle] = useState(false),
@@ -14,6 +15,7 @@ export function Finance() {
     [ydAmount, setYdAmount] = useState('')
   const amount = Number(ydAmount)
   const payee = s.users.find((person) => person.id === recipient && person.id !== s.me)
+  // 汇总钱包概览的可用余额、普通托管、争议冻结和可领奖励。
   const mine = s.tasks.filter((t) => t.owner === s.me),
     held = mine.filter((t) => t.lockId && !t.receipt),
     frozen = held.filter((t) => t.caseId).reduce((a, t) => a + t.amount, 0),
@@ -478,6 +480,7 @@ export function Finance() {
     </>
   )
 }
+/** 从当前 USDC 可用余额和最近八条相关分录反推余额趋势。 */
 function Trend() {
   const { s, u } = useUI()
   let v = u.usdc

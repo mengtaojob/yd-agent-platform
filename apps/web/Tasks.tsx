@@ -18,6 +18,7 @@ import {
 } from '../../packages/domain/model'
 import { useUI, Link, Field, SearchBox, Tabs, Badge, useFilters } from './ui'
 import { Sphere } from './Sphere'
+/** 初始化任务编辑器，task 存在时编辑已有草稿，否则新建。 */
 function Editor({ task }: { task?: Task }) {
   const { act, s, toast, busy } = useUI(),
     [loading, reading] = useState(false),
@@ -31,9 +32,11 @@ function Editor({ task }: { task?: Task }) {
           }
         : taskForm(s.now),
     )
+  // k 为表单字段键，label 为显示名，type/options 选择控件，wide 控制是否占满一行。
   const f = (k: string, label: string, type = 'text', options?: any, wide = false) => (
     <Field {...{ data: d, set, k, label, type, options, wide }} />
   )
+  // draft 控制保存草稿或继续到托管步骤。
   const submit = (draft = false) => {
     if (loading) return toast('请等待附件读取完成')
     if (!/^\d+(\.\d{1,6})?$/.test(String(d.amount))) return toast('金额最多支持六位小数')
@@ -209,6 +212,7 @@ function Editor({ task }: { task?: Task }) {
     </>
   )
 }
+/** 展示任务 t 的进度和交付计数，包含因可见性限制而隐藏内容的交付。 */
 function Overview({ t }: { t: Task }) {
   const delivered = t.slots.filter((x) => x.hidden || x.url || x.text).length
   return (
@@ -219,6 +223,7 @@ function Overview({ t }: { t: Task }) {
     </small>
   )
 }
+/** 公开任务大厅，copyNetwork 为 AI 文案委托入口的网络显示名。 */
 function Hall({ copyNetwork }: { copyNetwork: string }) {
   const { s, show, path } = useUI(),
     init = { q: '', cat: '全部分类', status: '全部', mine: path.includes('mine=1'), sort: '最新发布' }
@@ -361,6 +366,7 @@ function Hall({ copyNetwork }: { copyNetwork: string }) {
     </>
   )
 }
+/** 按路由展示任务大厅、编辑器或对应阶段。copyNetwork 为空时隐藏文案入口。 */
 export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
   const { s, id, view, act, show, busy, go, toast, u } = useUI(),
     [choice, choose] = useState(''),
@@ -473,6 +479,7 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
     (view === 'review' && !['待验收', '已完成', '争议冻结', '待补交', '结算中'].includes(t.status))
   )
     return <Link to={dest(t)}>该步骤暂不可用 · 返回{t.status}</Link>
+  // x 为交付席位；根据快照中的可见性标记展示作品或隐藏提示。
   const result = (x: Row) =>
     x.hidden ? (
       <>

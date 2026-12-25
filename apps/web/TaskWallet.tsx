@@ -16,6 +16,7 @@ import {
 import { sepolia } from 'viem/chains'
 import { taskEscrowAbi as abi } from '../../packages/chain/task-escrow'
 
+// 托管网络地址集。token 为 YD，usd 为 MockUSDC，copyAuthor 为可选的文案作者钱包。
 export type TaskNetwork = { copyAuthor?: Address; escrow: Address; token: Address; usd: Address }
 type Snapshot = TaskNetwork & { address: Address; networkBlock: string; blockHash: Hex }
 type Provider = Parameters<typeof custom>[0]
@@ -33,6 +34,7 @@ type Order = {
 
 const historyPageSize = 10
 
+/** 外部钱包托管面板。owner 为发单钱包，network 为合约地址集，provider 为钱包，snapshot 读取平台快照，copyOnly 锁定文案模式。 */
 export function TaskWallet({
   owner,
   network,
@@ -70,11 +72,13 @@ export function TaskWallet({
     if (pending) return
     let active = true
     let timer: ReturnType<typeof setTimeout>
+    // 以同一区块读取订单历史、当前订单和余额，避免不同高度的数据互相矛盾。
     async function load() {
       try {
         const block = await client.getBlock()
         const contract = { address: escrow, abi, blockNumber: block.number }
         const count = await client.readContract({ ...contract, functionName: 'count', args: [owner] })
+        /** 读取发单地址 owner 名下编号 id 的链上委托，并计算是否已到期。 */
         async function readOrder(id: bigint): Promise<Order> {
           const [author, deadline, state, token, amount, title] = await client.readContract({
             ...contract,
@@ -150,6 +154,7 @@ export function TaskWallet({
     if (!copyId || delivered) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    // 轮询文案交付接口；关闭的订单只尝试读取已有成稿。
     async function load() {
       setFailure('')
       try {
@@ -183,11 +188,13 @@ export function TaskWallet({
     }
   }, [copyId, owner, attempt, closed, delivered])
 
+  /** action 选择发单、验收或退款。各交易写入 contracts/TaskEscrow.sol 对应方法。 */
   async function submit(action: 'post' | 'accept' | 'refund') {
     setPending(true)
     setMessage('')
     try {
       const wallet = createWalletClient({ account: owner, chain: sepolia, transport: custom(provider) })
+      /** 把钱包节点与 /api/wallet/balance 的账户、部署及区块基准对齐。 */
       async function check() {
         const s = await snapshot()
         if (
@@ -201,6 +208,7 @@ export function TaskWallet({
         )
           throw Error('钱包、登录账户或链上部署已变化，请重新连接。')
       }
+      /** 等待钱包返回的交易哈希 hash 入块并检查执行结果。 */
       async function confirm(hash: Hex) {
         setMessage('等待链上确认 ' + hash)
         const receipt = await client.waitForTransactionReceipt({ hash, timeout: 180000 })

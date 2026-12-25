@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { X, Search } from 'lucide-react'
 import { cats, type State, type Row } from '../../packages/domain/model'
+// 主站 Home 注入的页面上下文，包含当前用户、路由和通用操作。
 export type UI = {
   s: State
   u: Row
   path: string
+  // id 通常为路由第二段，view 为第三段。
   id: string
   view: string
   busy: boolean
@@ -13,8 +15,11 @@ export type UI = {
   show: (title: string, content: ReactNode, confirm?: () => void) => void
   toast: (msg: string) => void
 }
+// Home 持有上下文 Provider，各业务视图通过 useUI 读取。
 export const C = createContext<UI>(null!)
+/** 读取当前主站的页面上下文。 */
 export const useUI = () => useContext(C)
+/** 站内链接。to 为目标路径，children 为内容，cls 为样式类，保留修饰键打开新标签页。 */
 export function Link({ to, children, cls = 'btn' }: { to: string; children: ReactNode; cls?: string }) {
   const { go } = useUI()
   return (
@@ -32,6 +37,7 @@ export function Link({ to, children, cls = 'btn' }: { to: string; children: Reac
     </a>
   )
 }
+/** 显示弹窗数据 data（标题、正文和可选确认回调），close 用于关闭。 */
 export function Dialog({ data, close }: { data: Row; close: () => void }) {
   const d = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -74,6 +80,7 @@ export function Dialog({ data, close }: { data: Row; close: () => void }) {
     </dialog>
   )
 }
+/** 表单字段。label 为标签，data/set 为表单值与更新方法，k 为字段键，options 为选项，type 为控件类型，wide 控制通栏。 */
 export function Field({ label, data, set, k, options, type = 'text', wide = false }: any) {
   const props = {
     id: k,
@@ -98,6 +105,7 @@ export function Field({ label, data, set, k, options, type = 'text', wide = fals
     </label>
   )
 }
+/** 搜索框。value 为搜索词，set 更新搜索词，placeholder 为输入提示。 */
 export function SearchBox({ value, set, placeholder = '搜索名称、能力或标签' }: any) {
   return (
     <form
@@ -120,6 +128,7 @@ export function SearchBox({ value, set, placeholder = '搜索名称、能力或�
     </form>
   )
 }
+/** 渲染选项 items，val 为当前选项，set 接收新选择。 */
 export function Tabs({ items, val, set }: any) {
   return (
     <div className="tags">
@@ -131,6 +140,7 @@ export function Tabs({ items, val, set }: any) {
     </div>
   )
 }
+/** 以 key 在当前标签页缓存筛选条件，initial 为默认值；返回条件及合并更新方法。 */
 export function useFilters(key: string, initial: Row) {
   const [v, set] = useState<Row>(() => JSON.parse(sessionStorage.getItem(key) || 'null') || initial)
   return [
@@ -142,6 +152,7 @@ export function useFilters(key: string, initial: Row) {
     },
   ] as const
 }
+/** 按状态文本 text 决定徽标样式。 */
 export function Badge({ text }: { text: string }) {
   return (
     <span

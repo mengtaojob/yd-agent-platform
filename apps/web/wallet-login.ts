@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getAddress, isAddress, stringToHex, type Address } from 'viem'
 
+// 浏览器注入的钱包接口，method 为 RPC 名，params 为对应参数，event 为连接或账户事件。
 type Provider = {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>
   on?(event: string, listener: () => void): void
   removeListener?(event: string, listener: () => void): void
 }
 
+/** 从浏览器读取注入的 EIP-1193 钱包。 */
 export function injectedWallet() {
   return (window as Window & { ethereum?: Provider }).ethereum
 }
 
+/** 请求 /api 下的 namespace 和 action；有 data 时以 JSON POST 发送，否则用 GET。 */
 export async function requestWallet(namespace: 'auth' | 'wallet', action: string, data?: object) {
   const response = await fetch('/api/' + namespace + '/' + action, data && {
     method: 'POST',
@@ -22,6 +25,7 @@ export async function requestWallet(namespace: 'auth' | 'wallet', action: string
   return result
 }
 
+/** 管理钱包与登录会话。namespace 区分平台和预览接口，networkId 指定链，copyOnly 标记文案预览用途。 */
 export function useWalletLogin(namespace: 'auth' | 'wallet', networkId: number, copyOnly = false) {
   const [address, setAddress] = useState<Address>()
   const [chainId, setChainId] = useState<number>()
@@ -34,6 +38,7 @@ export function useWalletLogin(namespace: 'auth' | 'wallet', networkId: number, 
   const revocation = useRef<Promise<unknown>>(Promise.resolve())
   const signedIn = !!address && chainId === networkId && session === address && !needsSignature
 
+  // provider 是当前钱包，accountsMethod 决定静默读账户或弹出连接授权。
   const readWallet = useCallback(async (provider: Provider, accountsMethod = 'eth_accounts') => {
     const requestId = ++connection.current
     const accounts = await provider.request({ method: accountsMethod })
@@ -52,6 +57,7 @@ export function useWalletLogin(namespace: 'auth' | 'wallet', networkId: number, 
       setChainId(undefined)
       void readWallet(provider).catch(() => setNotice('无法读取钱包连接，请重试。'))
     }
+    // 主站切换账户时先注销旧会话，再刷新本地钱包状态。
     const accountChanged = () => {
       if (namespace === 'auth') {
         setNeedsSignature(true)
@@ -86,6 +92,7 @@ export function useWalletLogin(namespace: 'auth' | 'wallet', networkId: number, 
     return () => { live = false }
   }, [namespace])
 
+  /** 请求连接权限并读取当前钱包的账户和链 ID。 */
   async function connect() {
     const provider = injectedWallet()
     if (!provider) {
@@ -103,6 +110,7 @@ export function useWalletLogin(namespace: 'auth' | 'wallet', networkId: number, 
     }
   }
 
+  /** 申请挑战并使用 personal_sign 签名，随后用签名换取服务端会话。 */
   async function signIn() {
     const provider = injectedWallet()
     if (!provider || !address || chainId !== networkId) return
@@ -136,6 +144,7 @@ export function useWalletLogin(namespace: 'auth' | 'wallet', networkId: number, 
     }
   }
 
+  /** 撤销当前认证会话并清除前端登录地址。 */
   async function signOut() {
     setBusy(true)
     setNotice('')

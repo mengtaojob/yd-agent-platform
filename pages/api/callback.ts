@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { verify } from '../../packages/agent-sdk/gateway'
 import { tx, one, read, save, blocked } from '../../packages/storage/db'
 import { audit } from '../../packages/domain/core'
+/** 接收演示 Agent 的签名回调。req 携带 traceId 和 result，res 返回接收结果或拒绝状态。 */
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     verify(req.body, String(req.headers['x-yd']))

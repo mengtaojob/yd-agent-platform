@@ -1,6 +1,7 @@
 import { Grid2X2, List, Plus, ArrowRight } from 'lucide-react'
 import { media, U, cats, money, tags, userName, type Agent } from '../../packages/domain/model'
 import { Link, SearchBox, Tabs, useFilters, useUI } from './ui'
+/** Agent 市场，提供筛选和服务详情，copyNetwork 为文案服务入口的网络显示名。 */
 export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
   const { s, show, act } = useUI(),
     init = { q: '', cat: '全部', free: false, required: '', max: '', sort: '综合排序', list: false }
@@ -11,6 +12,7 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
   const showCopy = !!copyNetwork && !f.free && f.max === '' && ['全部', '文案'].includes(f.cat) &&
     required.every((x) => copyTags.includes(x)) &&
     tags(f.q).every((x) => ('ai 文案 agent 中文海报 品牌短文 qwen 1 yd ' + copyNetwork.toLowerCase()).includes(x))
+  // a 为待渲染的 Agent，推广有效期以场景业务时钟比较。
   const promoted = (a: Agent) => (a.promotedUntil ?? 0) > s.now
   const list = s.agents.filter(
     (a) =>
@@ -33,6 +35,7 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
           ? b.rating - a.rating
           : f.sort === '综合排序' ? Number(promoted(b)) - Number(promoted(a)) : 0,
   )
+  // a 为待预览的 Agent，预览样本取自该 Agent 的评测结果。
   const preview = (a: Agent) =>
     show(
       a.name + ' · ' + a.style,

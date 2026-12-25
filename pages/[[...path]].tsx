@@ -17,6 +17,7 @@ const nav = [
   ['/dao', 'DAO'],
   ['/community', '社区'],
 ]
+/** 读取服务端配置，将文案入口显示名和平台登录链 ID 传给 Page。 */
 export async function getServerSideProps() {
   const { isAddress, zeroAddress } = await import('viem')
   const { walletMode, platformChain } = await import('../packages/storage/platform-mode')
@@ -28,10 +29,12 @@ export async function getServerSideProps() {
   return { props: { copyNetwork, loginChainId: walletMode ? platformChain() : null } }
 }
 
+/** 主站可选捕获路由。copyNetwork 为空时隐藏文案入口，loginChainId 为空时进入演示。 */
 export default function Page({ copyNetwork, loginChainId }: { copyNetwork: string; loginChainId: number | null }) {
   return loginChainId ? <PlatformHome networkId={loginChainId} copyNetwork={copyNetwork} /> : <Home copyNetwork={copyNetwork} />
 }
 
+/** 钱包登录入口。networkId 是目标链 ID，copyNetwork 是文案委托入口的网络显示名。 */
 function PlatformHome({ networkId, copyNetwork }: { networkId: number; copyNetwork: string }) {
   const wallet = useWalletLogin('auth', networkId)
   const { setSession } = wallet
@@ -64,8 +67,10 @@ function PlatformHome({ networkId, copyNetwork }: { networkId: number; copyNetwo
   )
 }
 
+// send 用此异常通知主站清除本地登录状态。
 class SessionExpired extends Error {}
 
+/** 渲染主站内容。copyNetwork 控制文案入口，walletAddress 绑定请求身份，onUnauthorized 处理会话失效，signOut 为退出控件。 */
 function Home({ copyNetwork, walletAddress, onUnauthorized, signOut }: {
   copyNetwork: string
   walletAddress?: string
@@ -82,14 +87,17 @@ function Home({ copyNetwork, walletAddress, onUnauthorized, signOut }: {
     pending = useRef(false),
     epoch = useRef(0),
     lastState = useRef<State | undefined>(undefined)
+  /** 显示短提示 m，并从本次调用重算关闭时间。 */
   function toast(m: string) {
     notify(m)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => notify(''), 3600)
   }
+  /** 打开标题为 title、内容为 content 的弹窗，confirm 是确认回调。 */
   function show(title: string, content: ReactNode, confirm?: () => void) {
     open({ title, content, confirm, user: s?.me, generation: s?.generation })
   }
+  /** 更新站内路径 url，并记录离开页面时的滚动位置。 */
   function go(url: string) {
     open(undefined)
     history.replaceState({ y: scrollY }, '')
@@ -97,6 +105,7 @@ function Home({ copyNetwork, walletAddress, onUnauthorized, signOut }: {
     route(url)
     window.scrollTo(0, 0)
   }
+  /** 提交动作 op 与载荷 data，成功后可跳转到传入的 url 或响应指定的路径。 */
   async function act(op: string, data: Row = {}, url?: string) {
     if (pending.current) return
     pending.current = true
@@ -119,6 +128,7 @@ function Home({ copyNetwork, walletAddress, onUnauthorized, signOut }: {
   }
   useEffect(() => {
     route(location.pathname + location.search)
+    // 浏览器后退或前进时恢复内部路径及滚动位置。
     const back = () => {
       route(location.pathname + location.search)
       open(undefined)
@@ -127,6 +137,7 @@ function Home({ copyNetwork, walletAddress, onUnauthorized, signOut }: {
     addEventListener('popstate', back)
     let alive = true,
       loading = false
+    /** 轮询主 API 的状态，按当前任务发送事件游标并合并增量事件。 */
     async function poll() {
       if (!alive || loading || pending.current) return
       loading = true
@@ -240,6 +251,7 @@ function Home({ copyNetwork, walletAddress, onUnauthorized, signOut }: {
     </C.Provider>
   )
 }
+/** 请求 /api/[op]。op 为动作名，data 为载荷，state 提供写入上下文，after 是读事件游标，walletAddress 是登录地址。 */
 async function send(op: string, data: Row, state?: State, after = '', walletAddress?: string): Promise<Row> {
   const task = state?.tasks.find((t) => t.id === data.id)
   const body = task

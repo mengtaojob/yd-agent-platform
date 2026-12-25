@@ -6,6 +6,7 @@ import { platformSession } from '../../packages/storage/platform-auth'
 import { walletMode } from '../../packages/storage/platform-mode'
 import { walletScene } from '../../packages/domain/core'
 
+/** 提供协作合成产物。req.query.id 为运行产物 ID，captions 控制字幕模式，res 写入 MP4 或 VTT。 */
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   const auth = walletMode ? platformSession(req) : undefined
