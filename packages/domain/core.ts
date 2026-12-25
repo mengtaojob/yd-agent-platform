@@ -2,29 +2,36 @@ import { randomUUID } from 'node:crypto'
 import { seed, base, type State, type Task, type Row } from './model'
 import { check } from './model'
 export { check }
+// 钱包登录用户共享的业务场景，由主 API 初始化和读取。
 export const walletScene = '钱包账户'
+/** 校验必填字符串 v 的原始长度不超过 n，再返回去除首尾空白的文本。 */
 export function str(v: any, n = 280): string {
   check(typeof v === 'string' && v.trim() && v.length <= n, '请检查必填内容或长度')
   return v.trim()
 }
+/** 从场景状态 s 按用户 ID id 取用户，找不到时抛出业务错误。 */
 export function get(s: State, id: string) {
   const u = s.users.find((x) => x.id === id)
   check(u, '用户不存在')
   return u
 }
+/** 判断状态 s 中的用户 id 是否有运营权限，钱包模式按配置的钱包名单判断。 */
 export function isOperator(s: State, id: string) {
   if (!s.walletAuth) return id === 'ops'
   const address = s.users.find((user) => user.id === id)?.walletAddress
   return typeof address === 'string' &&
     (process.env.YD_OPERATOR_WALLETS || '').split(',').some((value) => value.trim().toLowerCase() === address.toLowerCase())
 }
+/** 向状态 s 写入用户 user 的通知，kind 为分类，title 为标题，url 为跳转路径。 */
 export function note(s: State, user: string, kind: string, title: string, url: string) {
   if (kind !== '社区' || get(s, user).alerts)
     s.notes.unshift({ user, kind, title, url, id: randomUUID(), at: s.now, read: false })
 }
+/** 按状态 s 的业务时间记录操作说明 text，并生成追踪号。 */
 export function audit(s: State, text: string) {
   s.audit.push({ text, at: s.now, trace: randomUUID() })
 }
+/** 给场景 s 的任务 t 追加时间线 text；传入 status 时同步更新任务状态。 */
 export function event(s: State, t: Task, text: string, status?: string) {
   if (status) t.status = status
   t.events.push({
@@ -38,6 +45,7 @@ export function event(s: State, t: Task, text: string, status?: string) {
     trace: randomUUID(),
   })
 }
+/** 给状态 s 添加 Worker 作业。type 为作业类型，data 提供业务键和载荷，delay 为延迟毫秒数。 */
 export function enqueue(s: State, type: string, data: Row, delay = 0) {
   const key = [type, data.id, data.i, data.agent, data.try, data.v, data.token]
     .filter((x) => x != null)
@@ -53,6 +61,7 @@ export function enqueue(s: State, type: string, data: Row, delay = 0) {
       lease: 0,
     })
 }
+/** 为场景名 scene 生成初始状态，由 db.read 首次加载或 db.reset 重置时调用。 */
 export function initial(scene: string): State {
   const full = scene === '快照',
     s = seed(full)
@@ -196,6 +205,7 @@ export function initial(scene: string): State {
   s.reserve = 1000000 - s.pool - s.dao - s.users.reduce((n, u) => n + u.yd, 0)
   return s
 }
+/** 为用户 me 从状态 s 生成可见快照，disconnected 标记演示内置钱包已断开。 */
 export function snapshot(s: State, me: string, disconnected = false): State {
   const u = get(s, me),
     mine = (x: Row) => x.user === me,
@@ -204,6 +214,7 @@ export function snapshot(s: State, me: string, disconnected = false): State {
   const visible = new Set(
     s.agents.filter((a) => a.status === '已上架' || a.owner === me).map((a) => a.id),
   )
+  // rows 是候选明细，保留可见 Agent 及实际获派者。
   const filterRank = (rows: Row[]) => rows.filter((x) => visible.has(x.id) || x.result === '获派')
   const tasks = s.tasks
     .filter(

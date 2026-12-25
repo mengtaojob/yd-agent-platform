@@ -5,6 +5,7 @@ import { AGENT_CARD_PATH, Role, TaskState, AgentCard, Task, SendMessageRequest }
 import { ClientFactory } from '@a2a-js/sdk/client'
 import { randomUUID } from 'node:crypto'
 import type { Express } from 'express'
+/** 给 Express 实例 app 挂载 Agent Card 和 /a2a，供分镜调用方发现服务。 */
 export function serve(app: Express) {
   const card = AgentCard.fromJSON({
     name: 'YD Director',
@@ -28,6 +29,7 @@ export function serve(app: Express) {
     async cancelTask() {
       throw Error('已结束')
     },
+    // ctx 包含请求与任务标识，bus 发布分镜产物和完成事件。
     async execute(ctx, bus) {
       const input = ctx.userMessage.parts[0].content
       if (input?.$case !== 'text') throw Error('仅支持文本')
@@ -52,6 +54,7 @@ export function serve(app: Express) {
   )
   app.use('/a2a', jsonRpcHandler({ requestHandler, userBuilder: UserBuilder.noAuthentication }))
 }
+/** 把剧本文本 script 发给本机 A2A 分镜服务，返回分镜文字和调用追踪号。 */
 export async function direct(script: string) {
   const client = await new ClientFactory().createFromUrl('http://127.0.0.1:' + servicePort(4712))
   const messageId = randomUUID(),

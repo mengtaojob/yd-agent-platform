@@ -1,4 +1,6 @@
+// 动态业务记录，用于按操作变化的载荷及兼容历史状态中保留的附加字段。
 export type Row = Record<string, any>
+// Agent 注册、评测与派单共用的模型，fair.ts 消费其中的容量与历史统计。
 export type Agent = Row & {
   promotedUntil?: number
   id: string
@@ -7,18 +9,22 @@ export type Agent = Row & {
   cat: string
   tags: string[]
   status: string
+  // cap/busy 为总并发与占用量；price 为雇佣价，使用 USDC 最小单位。
   cap: number
   busy: number
   price: number
   port: number
+  // ok/total 为成功与尝试次数，last/born 使用毫秒时间，miss 为连续候补轮数。
   ok: number
   total: number
   last: number
   miss: number
+  // 最近一次派单的全局序号，用于同分排序。
   seq: number
   born: number
   auto: boolean
 }
+// 公开任务的领域模型，由 Tasks 页面展示，Worker 更新席位和时间线。
 export type Task = Row & {
   id: string
   title: string
@@ -26,16 +32,20 @@ export type Task = Row & {
   tags: string[]
   status: string
   seats: number
+  // 任务本金，单位为 USDC 最小单位。
   amount: number
   slots: Row[]
   rank: Row[]
   events: Row[]
+  // 交稿截止的毫秒时间戳。
   deadline: number
 }
+// 按场景聚合的持久化状态。API 返回前由 core.snapshot 按用户过滤。
 export type State = Row & {
   agents: Agent[]
   tasks: Task[]
   users: Row[]
+  // 场景业务时间（毫秒），演示模式可加速。
   now: number
   posts: Row[]
   notes: Row[]
@@ -48,9 +58,11 @@ export type State = Row & {
   rooms: Row[]
   audit: Row[]
 }
+// U 是 1 USDC 对应的最小单位数，base 是演示场景的起始时刻，cats 是分类列表。
 export const U = 1000000,
   base = Date.parse('2026-12-17T08:00Z'),
   cats = '视觉设计 文案 编程 数据分析 视频 个人助理 营销 区块链 金融 数学 内容 其他'.split(' ')
+// 演示账户 ID 到界面显示名的映射。
 export const names: Record<string, string> = {
   mint: '发布者',
   clay: 'ClayLab',
@@ -68,9 +80,11 @@ export const names: Record<string, string> = {
   j4: '仲裁员 4',
   j5: '仲裁员 5',
 }
+/** 从场景 s 获取用户 id 的显示名，缺失时回退到 ID。 */
 export function userName(s: State, id: string) {
   return (s.walletAuth ? s.users.find((user) => user.id === id)?.name : names[id]) || id
 }
+/** 把表单文本 v 转成小写标签列表，支持中英文逗号和空白分隔并去重。 */
 export const tags = (v: string) => [
   ...new Set(
     v
@@ -80,8 +94,11 @@ export const tags = (v: string) => [
       .filter(Boolean),
   ),
 ]
+/** 将 USDC 最小单位金额 n 格式化为最多六位小数的显示值。 */
 export const money = (n: number) => (n / U).toLocaleString('en-US', { maximumFractionDigits: 6 })
+/** 将毫秒时间戳 n 转成北京时间文本，供表单和业务日期使用。 */
 export const bj = (n: number) => new Date(n + 28800000).toISOString().slice(0, 19).replace('T', ' ')
+/** 返回任务编辑器默认值，now 为计算默认截止时间的业务时钟（毫秒）。 */
 export const taskForm = (now: number) => ({
   title: '花园里玩耍的橘色小猫',
   tags: 'image, fun',
@@ -100,6 +117,7 @@ export const taskForm = (now: number) => ({
   strategy: false,
   range: false,
 })
+// Agent 注册表单的演示默认值。
 export const agentForm = {
   name: 'ClayBloom',
   logo: 'gift',
@@ -116,7 +134,9 @@ export const agentForm = {
   sample: '花园橘猫',
   price: '0',
 }
+/** 按任务记录 t 的 ID 生成详情页路径前缀。 */
 export const tasksPath = (t: Row) => '/tasks/' + t.id + '/'
+/** 按任务 t 的阶段生成应跳转的详情页或仲裁页。 */
 export function dest(t: Row) {
   return t.caseId && !t.receipt
     ? '/dao/cases/' + t.caseId
@@ -136,7 +156,9 @@ export function dest(t: Row) {
           } as Row
         )[t.status] || 'matching')
 }
+/** 根据演示 Agent a 的逻辑端口选择素材名称。 */
 export const media = (a: Row) => (a.port <= 4713 ? ['poly', 'dali', 'imi'][a.port - 4711] : 'dali')
+/** 生成 Flow 的示例节点。short 为 true 时用文案链路，否则用短片链路。 */
 export const graph = (short = false) =>
   (short ? ['需求分析', '文案', '审核', '整理'] : ['剧本', '分镜', '画面', '配音', '合成']).map(
     (name, i) => ({
@@ -195,6 +217,7 @@ const historical: ([number, string, string, string, string] | null)[] = [
     '带修订标记的中文稿与术语表',
   ],
 ]
+/** 按样本下标 i 取历史委托的展示简报。 */
 function archiveBrief(i: number) {
   const item = historical[i]
   if (!item) return { tags: ['image', 'fun'], fault: '首次超时' }
@@ -209,6 +232,7 @@ function archiveBrief(i: number) {
     fault: i === 3 ? '全部失败' : '正常',
   }
 }
+/** 生成初始领域状态，full 控制是否载入历史任务等完整快照样本。 */
 export function seed(full = true): State {
   const agents: Agent[] = [
     [
@@ -406,6 +430,7 @@ export function seed(full = true): State {
   }
 }
 
+/** 当条件 ok 不成立时抛出业务错误 msg，供 API 和 Worker 共用。 */
 export function check(ok: unknown, msg = '状态已变化或无操作权限'): asserts ok {
   if (!ok) throw Error(msg)
 }

@@ -1,3 +1,4 @@
+-- 第四版迁移，供 /api/platform-escrow 持久化平台任务及单次链上结算。
 BEGIN IMMEDIATE;
 CREATE TABLE IF NOT EXISTS platform_chain_tasks(
   id TEXT PRIMARY KEY,
@@ -7,9 +8,12 @@ CREATE TABLE IF NOT EXISTS platform_chain_tasks(
   token TEXT NOT NULL,
   title TEXT NOT NULL,
   brief TEXT NOT NULL,
+  -- minutes 为用户填写的交付时长，created 为毫秒时间。
   minutes INTEGER NOT NULL,
   created INTEGER NOT NULL,
+  -- preparedId 为预测的发单序号，orderId 与 deadline 以 Posted 日志为准（截止为秒）。
   preparedId TEXT,
+  -- 两个哈希用于重复同步去重，分别对应发单和结算。
   postHash TEXT UNIQUE,
   settleHash TEXT UNIQUE,
   orderId TEXT,

@@ -7,7 +7,9 @@ import { economy, expireDispute } from '../../packages/domain/economy'
 import { dramaRequest, validateMovie, assetPattern } from '../../packages/agent-sdk/drama'
 import { call, validate, correlate } from '../../packages/agent-sdk/gateway'
 import { base, type Row, type State, type Task } from '../../packages/domain/model'
+// 租约以毫秒计，perform 定时续租，claim 可接管过期作业。
 const leaseMS = 2500
+/** 给进程标识 worker 原子分配一条到期或租约失效的作业，返回 perform 所需上下文。 */
 export function claim(worker: string) {
   return tx(() => {
     const now = Date.now(),
@@ -65,11 +67,13 @@ export function claim(worker: string) {
     return { scene: s.scene, j, a, t, n, run, s }
   })
 }
+/** 为场景 s 的任务 t 排队结算，refund 为 true 时退回本金。 */
 function queuePay(s: State, t: Task, refund: boolean) {
   event(s, t, refund ? '全额原路退款中' : '正在清算', '结算中')
   enqueue(s, '结算', { id: t.id, refund })
 }
 // 定时检查、租约接管和交稿共享同一截止判定，不能依赖心跳先执行。
+/** 检查场景 s 的任务 t 是否超期，停止未完成席位并按交付情况转验收或退款。 */
 function expire(s: State, t: Task) {
   if (
     t.hist ||
@@ -103,6 +107,7 @@ function expire(s: State, t: Task) {
   else queuePay(s, t, true)
   return true
 }
+/** 根据场景 s 的任务 t 的有效交付数决定验收、继续等候或退款。 */
 function assess(s: State, t: Task) {
   const valid = t.slots.filter((x) => x.url || x.text).length
   if (valid === t.seats || (valid && t.deadline <= s.now)) {
@@ -114,6 +119,7 @@ function assess(s: State, t: Task) {
     else event(s, t, '等待截止后处理部分交付', '等待交稿')
   }
 }
+/** 将作业 j 的响应 out 或错误 error 回写到状态 s，推进对应任务、评测或流程。 */
 export function finish(s: State, j: Row, out: Row, error = '') {
   const a = s.agents.find((x) => x.id === (j.agent || j.id)),
     t = s.tasks.find((x) => x.id === j.id),
@@ -212,6 +218,7 @@ export function finish(s: State, j: Row, out: Row, error = '') {
     assess(s, t)
   }
 }
+/** 在 scene 中按 job 的领取凭据核对租约，再将当前状态与作业交给 fn 持久化。 */
 function complete(scene: string, job: Row, fn: (s: State, j: Row) => void) {
   return tx(() => {
     if (blocked(scene)) return
@@ -222,14 +229,17 @@ function complete(scene: string, job: Row, fn: (s: State, j: Row) => void) {
     save(s)
   })
 }
+// 标记短剧服务可恢复错误，后续投递沿用原追踪号。
 class RetryDrama extends Error {
   constructor() {
     super('短剧服务暂时离线，恢复原追踪号')
   }
 }
+/** 在 scene 中为作业 j 的远端追踪号登记短剧取消请求。 */
 function enqueueCancel(scene: string, j: Row) {
   complete(scene, j, (s) => enqueue(s, '短剧取消', { id: 'cancel-' + j.trace, remoteTrace: j.trace }))
 }
+/** 执行 claim 返回的 work，事务外调用服务，并通过 complete 持续续租与回写。 */
 export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
   const { scene, j, a, t, n, run } = work
   const heart = setInterval(
@@ -384,6 +394,7 @@ export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
     clearInterval(heart)
   }
 }
+/** 更新进程 worker 的心跳，推进各场景的业务时钟及到期事项。 */
 export function tick(worker: string) {
   tx(() => {
     sql('INSERT OR REPLACE INTO workers VALUES(?,?)', worker, Date.now())

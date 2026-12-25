@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import ffmpeg from '@ffmpeg-installer/ffmpeg'
 import { writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+// 启动脚本传入 Agent 逻辑端口，cache 按 traceId 保存接收状态与结果。
 const app = express(),
   port = Number(process.argv[2]),
   cache = new Map<string, Row>()
@@ -18,6 +19,7 @@ app.get('/status/:traceId', (req, res) => {
   if (req.header('x-yd') !== signed({ traceId })) return res.sendStatus(403)
   res.json(cache.get(traceId) || {})
 })
+/** 执行已验证的请求 b。path 选择正常或故障演示，b.node 指定协作节点类型。 */
 async function run(b: Row, path: string): Promise<Row> {
   const { traceId, attempt, input, taskId, slotId, agentId, version } = b,
     prompt = String(input.prompt),
@@ -97,6 +99,7 @@ async function run(b: Row, path: string): Promise<Row> {
   out.output.echo = path === 'irrelevant' ? '无关内容' : prompt
   return out
 }
+// 对应 gateway.call；异步任务先返回接收状态，再按同一 traceId 缓存并回调。
 app.post('/:path', async (req, res) => {
   const b = req.body
   try {

@@ -4,12 +4,14 @@ import { audit, check, enqueue, event, get, isOperator, note, str } from './core
 import { U, cats, tags, type State, type Task, type Row, type Agent } from './model'
 import { economy } from './economy'
 import { flowAction } from './workflow'
+/** 解析表单地址 url，校验演示 Agent 的端口与路径，并返回逻辑端口。 */
 export const endpoint = (url: string) => {
   if (url === 'http://127.0.0.1:4717/run') return 4717
   const m = /^http:\/\/127\.0\.0\.1:(471[1-5])\/(run|broken|empty|irrelevant)$/.exec(url)
   check(m, '仅允许受控本机端点 4711 至 4715 或短剧 4717/run')
   return +m[1]
 }
+/** 处理 /api/[op] 的业务命令。s 为场景，me 为操作者，op 为动作名，d 为动作载荷。 */
 export function command(s: State, me: string, op: string, d: Row): Row {
   const u = get(s, me),
     id = d.id,
@@ -20,6 +22,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
     token = randomUUID(),
     ok = { message: '操作成功' }
   const owned = t && t.owner === me && !t.hist
+  // 跨模块命令由此分流，资金与治理交给 economy，协作命令交给 flowAction。
   switch (op) {
     case 'save': {
       check(!id || (owned && t!.status === '草稿'), '仅可编辑自己的草稿，已授权请先撤销')

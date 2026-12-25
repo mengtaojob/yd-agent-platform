@@ -1,3 +1,4 @@
+/** 读取 Sepolia RPC、钱包数据库目录和部署清单，按真实网络或本机演练选择路径。 */
 export function sepoliaConfig() {
   const rehearsal = process.env.YD_SEPOLIA_REHEARSAL === 'yes'
   const rpcUrl = process.env.YD_SEPOLIA_RPC_URL || 'https://sepolia.drpc.org'

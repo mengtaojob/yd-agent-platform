@@ -1,3 +1,4 @@
+/** 把委托简报 brief 发给本机 Ollama，返回完整文案、模型名及生成 token 数。 */
 export async function writeCopy(brief: string) {
   const model = 'qwen3.5:4b'
   const response = await fetch('http://127.0.0.1:11434/api/chat', {

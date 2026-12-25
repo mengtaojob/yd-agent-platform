@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { check, enqueue, get, str } from './core'
 import { graph, type State, type Row } from './model'
+/** 校验画布节点 nodes 的无环性、依赖类型和唯一终点，deps 使用节点下标。 */
 export function validateGraph(nodes: Row[]) {
   check(Array.isArray(nodes) && nodes.length > 1 && nodes.length <= 15, '节点数量不合法')
   const done = new Set<number>(),
     visiting = new Set<number>()
+  // i 为当前节点下标；递归访问其依赖并检测回路。
   function visit(i: number) {
     check(Number.isInteger(i) && nodes[i] && !visiting.has(i), '存在环路或悬空依赖')
     if (done.has(i)) return
@@ -52,6 +54,7 @@ export function validateGraph(nodes: Row[]) {
     '请汇合悬空分支',
   )
 }
+/** 在场景 s 中为运行记录 r 的依赖均成功的节点入队，由 Worker 认领。 */
 export function schedule(s: State, r: Row) {
   if (r.paused) return
   r.nodes.forEach((n: Row, i: number) => {
@@ -62,6 +65,7 @@ export function schedule(s: State, r: Row) {
     enqueue(s, '协作', { id: r.id, i, try: n.try })
   })
 }
+/** 处理 Flow 画布命令。s 为场景，me 为用户，op 为动作名，d 为编辑或运行参数。 */
 export function flowAction(s: State, me: string, op: string, d: Row) {
   const u = get(s, me)
   if (['run', 'draftFlow', 'validate'].includes(op)) {

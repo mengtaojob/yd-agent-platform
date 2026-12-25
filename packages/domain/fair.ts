@@ -2,6 +2,7 @@ import { baseline, type Policy } from './policy'
 import type { Agent, Task, State, Row } from './model'
 import { event, enqueue } from './core'
 // 等待时间只在可接单区间累加，恢复空位时重新起算。
+/** 按规则 policy 计算 Agent a 的分项得分，now 为业务时钟的毫秒时间戳。 */
 export function score(a: Agent, now: number, policy: Policy = baseline) {
   const wait = policy.wait * Math.min(1, Math.max(0, (now - a.last) / (policy.minutes * 60000))),
     load = (policy.load * (a.cap - a.busy)) / a.cap,
@@ -12,6 +13,7 @@ export function score(a: Agent, now: number, policy: Policy = baseline) {
         : 0
   return { wait, load, history, bonus, score: wait + load + history + bonus }
 }
+/** 按任务 t 的固定规则版本给场景 s 的 Agent 排序，同时保留剔除原因。 */
 export function rank(s: State, t: Task) {
   const policy: Policy = t.policy ?? baseline
   const rows: Row[] = s.agents
@@ -72,6 +74,7 @@ export function rank(s: State, t: Task) {
   }
   return rows
 }
+/** 为 s 中的任务 t 分配席位并入队。replace 为需接替的席位下标，省略时执行首次分配。 */
 export function dispatch(s: State, t: Task, replace?: number) {
   let rows = rank(s, t),
     picked = 0

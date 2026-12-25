@@ -2,12 +2,15 @@ import { baseline } from './policy'
 import { randomUUID, createHash } from 'node:crypto'
 import { isOperator, get, event, enqueue, check, note, str } from './core'
 import { U, bj, type State, type Row, type Task } from './model'
+// s 为场景状态，模拟模式生成交易号，EVM 模式等待真实回执回填。
 const reference = (s: State) =>
   s.mode === 'SIM' ? 'SIM-' + s.generation + '-' + randomUUID().slice(0, 8) : '待上链'
+/** 在 EVM 场景 s 中登记链上动作 op 和业务参数 data，交给 scripts/chain.mjs 消费。 */
 export function intent(s: State, op: string, data: Row) {
   if (s.mode === 'EVM') s.moves.push({ op, ...data, seq: s.ledger.length })
 }
 // 一行包含等额借贷双方，避免把托管、收入和余额重复加总。
+/** s 为场景；id 关联业务；from/to 为账户；n 为最小单位数量；kind 为分录类型；coin 为币种。 */
 function transfer(
   s: State,
   id: string,
@@ -18,6 +21,7 @@ function transfer(
   coin = 'USDC',
 ) {
   check(Number.isSafeInteger(n) && n > 0 && from !== to, '非法转账')
+  // who 是账户 ID，d 为带符号的余额变化量。
   function delta(who: string, d: number) {
     const person = s.users.find((x) => x.id === who)
     const account = person || s,
@@ -33,11 +37,14 @@ function transfer(
   s.ledger.push({ seq: s.ledger.length + 1, at: s.now, n, id, from, to, kind, coin, tx })
   return tx
 }
+// 将简报 v 规范化后生成奖励去重指纹。
 const digest = (v: string) =>
   createHash('sha256').update(v.trim().toLowerCase().replace(/\s+/g, '')).digest('hex')
 const reviewWindow = 48 * 36e5
+// s 为场景，c 为案件；EVM 有链上期限时按实际时间比较。
 const disputeOpen = (s: State, c: Row) =>
   s.mode === 'EVM' && c.chainUntil ? Date.now() < c.chainUntil : s.now < c.until
+/** 按状态 s 的奖励池可用余额依序释放排队奖励。 */
 function allocate(s: State) {
   let available =
     s.pool -
@@ -50,6 +57,7 @@ function allocate(s: State) {
       r.status = r.target
     }
 }
+/** 为 s 中的 user 登记 amount 个 YD。key 去重，fingerprint 识别重复内容，dao 标记仲裁预算。 */
 function reward(s: State, user: string, key: string, amount: number, fingerprint: string, dao = false) {
   if (s.rewards.some((r) => r.key === key)) return
   const day = bj(s.now).slice(0, 10),
@@ -78,6 +86,7 @@ function reward(s: State, user: string, key: string, amount: number, fingerprint
   s.rewards.push(r)
   allocate(s)
 }
+/** 将场景 s 的任务 t 的奖励目标改为 value，再按预算分配。 */
 function status(s: State, t: Task, value: string) {
   const r = s.rewards.find((r) => r.key === '任务 ' + t.id)
   if (!r || ['取消', '超限', '重复', '已到账'].includes(r.status)) return
@@ -85,29 +94,34 @@ function status(s: State, t: Task, value: string) {
   if (value === '取消' || r.status !== '预算排队') r.status = value
   allocate(s)
 }
+/** 为场景 s 的任务 t 入队结算。choice 为获选交付的 Agent ID，省略时退款。 */
 function payLater(s: State, t: Task, choice?: string) {
   check(!t.receipt && !t.payment)
   t.payment = choice || 'refund'
   event(s, t, choice ? '验收完成，等待唯一放款' : '裁决退款处理中', '结算中')
   enqueue(s, '结算', { id: t.id, refund: !choice, token: randomUUID() })
 }
+/** 校验任务 t 中由 choice 标识的交付席位已经交稿且带有产物。 */
 function eligible(t: Task, choice: string) {
   check(
     t.slots.some((x) => x.id === choice && x.status === '已交稿' && (x.url || x.text)),
     '需选择有效交付',
   )
 }
+/** 为场景 s 的案件 c 保存最后一轮投票，并向参与投票的人登记仲裁奖励。 */
 function closeCase(s: State, c: Row) {
   c.history.push({ ...c.votes })
   const users = new Set<string>(c.history.flatMap((v: Row) => Object.keys(v)))
   for (const who of users) reward(s, who, '仲裁 ' + c.id + ' ' + who, 1, c.id + who, true)
 }
+/** 将场景 s 的案件 c 标记为升级处理，并向当事人与运营通知原因 reason。 */
 export function escalateCase(s: State, c: Row, reason: string) {
   c.status = '升级处理'
   c.escalation = { reason, at: s.now }
   for (const who of new Set([c.owner, c.author, 'ops']))
     note(s, who, '治理', c.id + ' · ' + reason + '，本金继续冻结', '/dao/cases/' + c.id)
 }
+/** 在场景 s 中将案件 c 与任务 t 推进到终审，保存触发原因 reason。 */
 function finalReview(s: State, c: Row, t: Task, reason: string) {
   c.history.push(c.votes)
   c.votes = {}
@@ -120,6 +134,7 @@ function finalReview(s: State, c: Row, t: Task, reason: string) {
     note(s, who, '治理', c.id + ' 进入最终复审', '/dao/cases/' + c.id)
   }
 }
+/** 处理场景 s 中已到期的案件 c；首轮进终审，终审超时则安排退款。 */
 export function expireDispute(s: State, c: Row) {
   if (c.hist || !['投票中', '待补交', '复验中', '升级处理'].includes(c.status)) return false
   const t = s.tasks.find((task) => task.id === c.task)
@@ -139,6 +154,7 @@ export function expireDispute(s: State, c: Row) {
   intent(s, 'reviewTimeout', { id: t.id, user: c.owner, round: c.round, refund: c.status === '超时退款' })
   return true
 }
+/** 执行资金、奖励与治理动作。s 为场景，me 为操作者，op 为动作名，d 为业务载荷。 */
 export function economy(s: State, me: string, op: string, d: Row): Row {
   let id = d.id,
     u = get(s, me),
@@ -442,6 +458,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
   }
   return result
 }
+/** 将用户记录 u 的显示名转为字符串并限制为 24 字符。 */
 function namesafe(u: Row) {
   return String(u.name).slice(0, 24)
 }

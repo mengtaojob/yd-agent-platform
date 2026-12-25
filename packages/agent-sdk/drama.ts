@@ -4,9 +4,12 @@ import { resolve } from 'node:path'
 import { check, type Row } from '../domain/model'
 import { servicePort } from './ports.mjs'
 
+// 产物 ID 必须为小写 UUID v4，短剧交付验证和媒体读取共用。
 export const assetPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+// 按当前数据库名定位短剧视频与字幕的本地目录。
 export const mediaRoot = () =>
   resolve('.local', 'drama-' + (process.env.YD_DB || (process.env.YD_MODE === 'EVM' ? 'evm' : 'sim')))
+/** 向短剧服务发送动作 action（运行、查状态或取消），request 为对应作业参数。 */
 export async function dramaRequest(action: 'run' | 'status' | 'cancel', request: Row) {
   const secret = process.env.YD_SECRET
   check(secret && secret.length >= 20, '短剧服务需要签名')
@@ -30,6 +33,7 @@ export async function dramaRequest(action: 'run' | 'status' | 'cancel', request:
     )
   return (await response.json()) as Row
 }
+/** 核验交付 out 与原始简报 prompt 对应，并校验本地视频和字幕文件。 */
 export function validateMovie(out: Row, prompt: string) {
   const v = out.output
   check(
