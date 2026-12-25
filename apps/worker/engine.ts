@@ -241,7 +241,9 @@ function enqueueCancel(scene: string, j: Row) {
 }
 /** 执行 claim 返回的 work，事务外调用服务，并通过 complete 持续续租与回写。 */
 export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
+  // j 为作业，a 为 Agent，t 为任务；协作作业另带运行记录 run 与节点 n。
   const { scene, j, a, t, n, run } = work
+  // 只为当前领取凭据续租，过期作业由其他 Worker 接管时旧结果会被丢弃。
   const heart = setInterval(
     () => complete(scene, j, (_, live) => (live.lease = Date.now() + leaseMS)),
     900,

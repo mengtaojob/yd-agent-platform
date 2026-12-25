@@ -24,6 +24,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
   const owned = t && t.owner === me && !t.hist
   // 跨模块命令由此分流，资金与治理交给 economy，协作命令交给 flowAction。
   switch (op) {
+    // Tasks.Editor 提交任务草稿。amount 为 USDC 最小单位，min/max 为显示金额，deadline 为毫秒，seats 为席位数。
     case 'save': {
       check(!id || (owned && t!.status === '草稿'), '仅可编辑自己的草稿，已授权请先撤销')
       check(
@@ -56,6 +57,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       )
       const required = tags(str(d.tags.join(',')))
       check(required.length && required.length < 20)
+      // file 是 PNG、JPEG 或 PDF 的 Data URL，校验声明类型与实际文件头。
       if (d.file) {
         check(
           typeof d.file === 'string' &&
@@ -114,6 +116,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         message: d.draft ? '已保存至我的任务' : '请复核托管信息',
       }
     }
+    // Agent 表单提交服务配置。endpoint 是地址，cap 是并发上限，price 为 USDC 最小单位，input/output 为 JSON 结构文本。
     case 'register':
     case 'repair': {
       check(
@@ -269,6 +272,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       check(!s.resolution && s.votes[me] == null && [0, 1, 2].includes(d.i))
       s.votes[me] = d.i
       break
+    // Social.Post 提交动态正文 q，可通过 work 附带本人获选作品的任务 ID。
     case 'post': {
       const work = s.tasks.find(
         (x) =>
@@ -382,6 +386,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       }
       s.epoch = Date.now()
       break
+    // Tasks 恢复页按 id 重配或取消；restore 用于解除「无候选」演练的离线状态。
     case 'match':
     case 'cancel':
       check(owned && t && ['已托管', '等待候选'].includes(t.status))
@@ -401,6 +406,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       event(s, t, op === 'match' ? '提交匹配' : '无交付取消', op === 'match' ? '匹配中' : '结算中')
       enqueue(s, op === 'match' ? '匹配' : '结算', { id, token, refund: op === 'cancel' })
       break
+    // Flow 设置页提交规则版本与各项阈值，reason 用于审计。
     case 'policy': {
       check(isOperator(s, me), '无运营权限')
       s.policy = configure(s.policy ?? baseline, d)
@@ -410,6 +416,7 @@ export function command(s: State, me: string, op: string, d: Row): Row {
       )
       break
     }
+    // 运营按作业键 key 发起死信补偿，reason 记录补偿理由。
     case 'compensate': {
       check(isOperator(s, me), '无运营权限')
       const j = s.jobs.find((j) => j.key === d.key)

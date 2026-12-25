@@ -173,6 +173,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     intent(s, op, { id: token, user: me, n: 10 })
     return result
   }
+  // Finance 转账表单传入收款账户 to 和整数 YD 数量 amount。
   if (op === 'sendYD') {
     check(typeof d.to === 'string' && s.users.some((person) => person.id === d.to), '请选择收款账户')
     transfer(s, token, me, d.to, d.amount, 'YD 转账', 'YD')
@@ -202,6 +203,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     note(s, me, '任务', a.name + ' 已上架', '/wallet/rewards')
     return result
   }
+  // Market 和工作区传入 Agent id；购买时用 price 校验现价，执行时用 q 传入提示词。
   if (op === 'hire' || op === 'use') {
     check(a && a.status === '已上架' && a.owner !== me, '请使用其他作者的在线服务')
     let h = s.hires.find((x) => x.id === id && x.user === me)
@@ -226,6 +228,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     }
     return result
   }
+  // Finance 奖励页按 key 领取；simulate 开启时演练领取失败。
   if (op === 'claim') {
     const r = s.rewards.find((x) => x.key === d.key && x.user === me)
     check(r?.status === '待领取', '不可重复领取')
@@ -235,6 +238,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
     intent(s, 'reward', { id: r.key, user: me, n: r.amount, dao: r.dao })
     return result
   }
+  // Finance 仲裁详情传入案件 id；q 为证据或补交文本，pass 为复验结果，i 为裁决选项。
   if (['judge', 'proof', 'revise', 'recheck'].includes(op)) {
     check(c && !c.hist)
     t = s.tasks.find((t) => t.id === c!.task)
@@ -277,6 +281,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
         (c.round === 1 ? [0, 1, 2] : [0, 1]).includes(d.i),
       '无投票权限、已投票或投票结束',
     )
+    // 裁决编码与 Nexus.vote 对应：0 退款，1 支持作者，2 要求补交（仅首轮）。
     c.votes[me] = d.i
     c.proofs.push(namesafe(u) + ' · ' + str(d.q || '依据已提交的证据裁决'))
     intent(s, 'vote', { id: t.id, user: me, i: d.i })
@@ -342,6 +347,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       t.blocked = true
       event(s, t, '演练下一次赎回不足')
       break
+    // Tasks 验收页传入任务 id 和获选席位的 Agent ID choice。
     case 'accept':
       check(t.status === '待验收' && s.now <= t.reviewUntil)
       eligible(t, d.choice)
@@ -353,6 +359,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       event(s, t, '恢复后重新核验本金', '结算中')
       enqueue(s, '结算', { id, refund: t.payment === 'refund', token })
       break
+    // Worker 的内部结算命令，internal 标记内部调用，refund 指定是否退回本金。
     case '_pay': {
       check(d.internal && t.status === '结算中' && !t.receipt)
       if (t.strategy && t.shares) {
@@ -409,6 +416,7 @@ export function economy(s: State, me: string, op: string, d: Row): Row {
       }
       break
     }
+    // Tasks 验收页传入任务 id、争议席位 choice、理由 reason 和证据 proof。
     case 'dispute': {
       if (t.caseId) return { url: '/dao/cases/' + t.caseId, id: t.caseId }
       check(t.status === '待验收' && s.now <= t.reviewUntil)

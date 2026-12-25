@@ -35,7 +35,7 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
           ? b.rating - a.rating
           : f.sort === '综合排序' ? Number(promoted(b)) - Number(promoted(a)) : 0,
   )
-  // a 为待预览的 Agent，预览样本取自该 Agent 的评测结果。
+  // a 为待预览的 Agent，按服务类型展示样本文字或市场素材。
   const preview = (a: Agent) =>
     show(
       a.name + ' · ' + a.style,

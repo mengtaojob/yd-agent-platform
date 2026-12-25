@@ -68,6 +68,7 @@ export function schedule(s: State, r: Row) {
 /** 处理 Flow 画布命令。s 为场景，me 为用户，op 为动作名，d 为编辑或运行参数。 */
 export function flowAction(s: State, me: string, op: string, d: Row) {
   const u = get(s, me)
+  // q 是流程标题，nodes 是画布节点，fault 控制是否模拟执行故障。
   if (['run', 'draftFlow', 'validate'].includes(op)) {
     const title = str(d.q, 100)
     check(Array.isArray(d.nodes) && d.nodes.length <= 15)
@@ -114,6 +115,7 @@ export function flowAction(s: State, me: string, op: string, d: Row) {
     schedule(s, r)
     return { url: '/workflows/runs/' + r.id, id: r.id }
   }
+  // d.id 为运行记录编号；重试指定节点时 d.i 为节点下标。
   const run = s.runs.find((r) => r.id === d.id && r.user === me)
   check(run)
   if (op === 'pause') run.paused = !run.paused
