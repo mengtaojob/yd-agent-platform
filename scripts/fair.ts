@@ -1,3 +1,4 @@
+// 验证 fair.ts 的分布、公平排序、资格过滤和规则版本冻结。
 import assert from 'node:assert/strict'
 import { initial } from '../packages/domain/core'
 import { dispatch, rank } from '../packages/domain/fair'
@@ -71,6 +72,7 @@ const { command } = await import('../packages/domain/actions')
 const { baseline } = await import('../packages/domain/policy')
 const { taskForm, U } = await import('../packages/domain/model')
 const state = initial('从发布开始')
+// 托管测试任务，检查派单规则按任务版本固定。
 const lock = () => {
   const { id } = command(state, 'mint', 'save', {
     ...taskForm(state.now),

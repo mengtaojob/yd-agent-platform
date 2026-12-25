@@ -1,3 +1,4 @@
+// 验证 Agent 探测与评测、协作依赖错误、配音重试和最终合成。
 import { client } from './client'
 import { agentForm, graph } from '../packages/domain/model'
 import assert from 'node:assert/strict'
@@ -14,6 +15,7 @@ const nodes = graph()
 nodes[0].deps = [4]
 await api('run', { nodes, q: '短片' }, 409)
 const r = await api('run', { nodes: graph(), q: '社区宣传短片', fault: true })
+// 从快照 s 取出刚启动的协作运行记录。
 const run = (s: any) => s.runs.find((x: any) => x.id === r.id)
 await until((s) => run(s).nodes[3].status === '失败')
 await api('resume', { id: r.id, i: 3 })

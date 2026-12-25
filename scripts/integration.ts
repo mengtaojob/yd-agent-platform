@@ -1,10 +1,13 @@
+// 主 API 全链路验收，覆盖评测、任务、结算和进程健康。
 import assert from 'node:assert/strict'
 import { client } from './client'
 import { taskForm, base, U, agentForm, type State } from '../packages/domain/model'
 import { randomUUID } from 'node:crypto'
 const { api, until } = client(),
   other = client()
+// who 为要切换的演示用户 ID。
 const who = async (who: string) => api('switch', { who })
+// 将用例标识 n 写入验收日志。
 const check = async (n: string) => console.log('PASS', n)
 const initial = (await api()).state
 assert.equal(initial.mode, 'SIM')
@@ -16,9 +19,11 @@ await api('reset', { confirm: true })
 await other.api()
 await other.api('scene', { scene: '从发布开始' })
 await other.api('switch', { who: 'low' })
+// s 是接口快照，从中取当前用户记录。
 const me = (s: State) => s.users.find((x) => x.id === s.me)!
 await who('clay')
 const { id: agent } = await api('register', { ...agentForm, price: 0 })
+// 从快照 s 获取当前被测 Agent。
 const a = (s: State) => s.agents.find((x) => x.id === agent)!
 await until((s) => a(s).status === '评测失败')
 assert(!(await other.api()).state.agents.some((a) => a.id === agent))
@@ -49,6 +54,7 @@ assert.equal(me(s).usdc, 1195 * U)
 await api('use', { id: 'dali', q: '小猫' }, 409)
 await check('T02 免费重复、付费单次、耗尽')
 let i = 0
+// seats 为席位数，fault 为故障场景，strategy 为收益开关，amount 为 USDC 本金。
 const create = async (seats = 3, fault = '正常', strategy = false, amount = 50) => {
   const { id } = await api('save', {
     ...taskForm(base),
@@ -72,7 +78,9 @@ const create = async (seats = 3, fault = '正常', strategy = false, amount = 50
   await api('lock', { id }, 409)
   return id
 }
+// 从状态 s 读取业务任务 id。
 const task = (s: State, id: string) => s.tasks.find((t) => t.id === id)!
+// 等待任务 id 到达预期 status。
 const wait = async (id: string, status = '待验收') =>
   task(await until((s) => task(s, id).status === status), id)
 for (let count = 1; count <= 3; count++) {

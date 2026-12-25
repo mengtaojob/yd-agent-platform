@@ -1,3 +1,4 @@
+// 用测试作业验证签名回调的身份关联、时效和幂等处理。
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 import type { NextApiRequest, NextApiResponse } from 'next'
@@ -13,6 +14,7 @@ const { default: callback } = await import('../pages/api/callback')
 const scene = '故障演练',
   traceId = randomUUID(),
   taskId = 'YD-test'
+// 在事务中读取测试场景最新状态。
 const current = () => tx(() => read(scene))
 tx(() => {
   const s = read(scene)
@@ -31,6 +33,7 @@ tx(() => {
   })
   save(s)
 })
+/** patch 覆盖默认回调字段，valid 控制是否使用正确签名。 */
 function deliver(patch: Row = {}, valid = true) {
   const body = {
     time: Date.now(),

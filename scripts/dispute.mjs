@@ -1,3 +1,4 @@
+// 通过浏览器验证开案、投票和裁决后结算，并记录关键截图。
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const base = 'http://127.0.0.1:' + (process.env.PORT || 3100)
@@ -7,7 +8,9 @@ try {
   p.setDefaultTimeout(14000)
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
+  // name 为要定位的按钮可访问名称。
   const button = (name) => p.getByRole('button', { name, exact: true })
+  // 点击可访问名称恰为 name 的按钮。
   const click = (name) => button(name).click()
   const state = async () => (await (await p.request.get(base + '/api/state')).json()).state
   const before = await state()
@@ -31,6 +34,7 @@ try {
   assert.equal(t.slots[0].id, 'pixel')
   assert.equal(opened.dao, before.dao + 5)
   assert(await button('退款给发布者').isDisabled())
+  // name 对应证据截图的文件名。
   const snap = async (name) =>
     p.screenshot({
       path: 'docs/evidence/' + before.mode.toLowerCase() + '-' + name + '.png',

@@ -1,3 +1,4 @@
+// 遍历验收路由，检查页面可访问性并生成证据截图。
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const base = 'http://127.0.0.1:' + (process.env.PORT || 3100)
@@ -11,7 +12,9 @@ p.on('console', (e) => {
   if (e.type() === 'error') errors.push(e.text())
 })
 p.setDefaultTimeout(7000)
+// t 为要精确匹配的页面文本。
 const click = (t) => p.getByText(t, { exact: true }).first().click()
+// url 为站内路径，导航后等页面就绪。
 const visit = async (url) => {
   await p.goto(base + url)
   await p.waitForSelector('header')
@@ -19,7 +22,9 @@ const visit = async (url) => {
   if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
     errors.push('overflow ' + url + ' ' + p.viewportSize().width)
 }
+// n 为输出截图的基础文件名。
 const snap = async (n) => p.screenshot({ path: 'docs/evidence/' + n + '.png', fullPage: true })
+// op 为主 API 动作名，data 为 JSON 载荷。
 const api = async (op, data) => {
   const r = await ctx.request.post(base + '/api/' + op, {
     data,

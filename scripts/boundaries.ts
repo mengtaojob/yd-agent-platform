@@ -1,3 +1,4 @@
+// 综合验收业务边界，覆盖资金不足、并发操作、仲裁时限、Agent 校验和奖励预算。
 import { client } from './client'
 import { taskForm, base, U, agentForm, type State } from '../packages/domain/model'
 import { initial } from '../packages/domain/core'
@@ -7,8 +8,11 @@ const { api, until } = client()
 assert(process.env.YD_ISOLATED === 'yes')
 await api()
 await api('scene', { scene: '故障演练' })
+// 重置当前测试客户端的演示场景。
 const reset = () => api('reset', { confirm: true })
+// who 是切换到的演示用户 ID。
 const who = (who: string) => api('switch', { who })
+// n 为任务本金，以显示用的 USDC 数量传入，再换算为最小单位。
 const save = (n = 50) =>
   api('save', {
     ...taskForm(base),
@@ -18,6 +22,7 @@ const save = (n = 50) =>
     tags: ['image', 'fun'],
     fault: '正常',
   })
+// 创建预算为 n USDC 的任务并推进到待验收。
 const ready = async (n = 50) => {
   const { id } = await save(n)
   await api('authorize', { id })

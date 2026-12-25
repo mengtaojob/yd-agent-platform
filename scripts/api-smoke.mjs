@@ -1,7 +1,9 @@
+// 主 API 冒烟测试，覆盖会话、幂等请求及陈旧页面上下文。
 import assert from 'node:assert/strict'
 assert.equal(process.env.YD_ISOLATED, 'yes')
 let base = 'http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/',
   cookie = ''
+/** op 为 API 动作，data 为请求体，key 为幂等键，status 为预期状态码，context 为身份与场景代次。 */
 async function request(op, data, key = crypto.randomUUID(), status = 200, context = '') {
   const res = await fetch(base + op, {
     method: data ? 'POST' : 'GET',

@@ -1,3 +1,4 @@
+// 统一启动 Next、Worker、演示 Agent 及可选链上索引进程。
 import { servicePort } from '../packages/agent-sdk/ports.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
@@ -17,6 +18,7 @@ Object.assign(process.env, {
 let procs = [],
   stopping = false
 const drama = process.env.YD_DRAMA === 'yes'
+/** args 为 Node 子进程的脚本和参数，负责启动、跟踪并按类型处理退出。 */
 function start(...args) {
   const special = args.includes('src/yd.ts')
   const database = process.env.YD_DB || (process.env.YD_MODE === 'EVM' ? 'evm' : 'sim')
@@ -51,6 +53,7 @@ function start(...args) {
     } else stop(code || 1)
   })
 }
+/** 给已跟踪子进程发终止信号，code 为启动器最终退出码。 */
 function stop(code = 0) {
   stopping = true
   procs.forEach((c) => {
@@ -59,6 +62,7 @@ function stop(code = 0) {
   process.exitCode = code
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop())
+// --services 只启动 Agent 服务；--dev 选择 Next 开发模式。
 const services = process.argv.includes('--services')
 if (!services && process.env.YD_MODE === 'EVM') {
   execFileSync(process.execPath, ['--import', 'tsx', 'scripts/chain.mjs', 'preflight'], {

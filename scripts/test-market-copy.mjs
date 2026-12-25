@@ -1,3 +1,4 @@
+// 验证市场发起的 1 YD 文案订单、生成回退、历史记录及链上结算。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -30,6 +31,7 @@ const { taskEscrow, yd, deployer, rehearsal } = JSON.parse(readFileSync(cfg.depl
 assert(rehearsal && account.address === deployer)
 const author = getAddress(process.env.YD_COPY_AUTHOR)
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT || 3295)
+// 读取委托相关地址的 YD 余额，用于核对本金去向。
 const balances = () =>
   Promise.all(
     [deployer, author, taskEscrow].map((address) =>
@@ -59,6 +61,7 @@ try {
   await page.addInitScript(() => {
     window.ethereum = { request: window.testWallet }
   })
+  // 按语义角色 role 和精确名称 name 点击控件。
   const click = (name, role = 'button') => page.getByRole(role, { name, exact: true }).click()
   await page.goto(origin)
   await click('文案')
@@ -68,6 +71,7 @@ try {
   await page.getByLabel('文案需求').fill('给社区面包店写一段清晨出炉的海报文案，不虚构优惠。')
   if (retry) await page.getByLabel('验收期限').fill('1')
   await click('用 1 YD 下单托管')
+  // state 为 1 YD 订单卡片预期显示的状态文本。
   const status = (state) => page.getByText('1 YD · ' + state, { exact: true }).waitFor()
   await status('托管中')
   assert.deepEqual(await balances(), [start - 1n, earned, locked + 1n])
@@ -116,6 +120,7 @@ try {
     assert.equal(await rpc.getTransactionCount({ address: deployer }), nonce)
     assert.deepEqual(await balances(), [start - 1n, earned, locked + 1n])
     const id = (await page.getByRole('heading', { name: /我的任务 #/ }).innerText()).match(/#(\d+)/)[1]
+    // amount 为用于断言的预期 YD 数量。
     const expectBalances = (amount) =>
       page.getByText(`发单人余额 ${amount} · 作者余额 ${earned} YD`).waitFor()
     await expectBalances(start - 1n)

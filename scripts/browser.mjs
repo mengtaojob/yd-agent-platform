@@ -1,3 +1,4 @@
+// 浏览器回归脚本，驱动演示任务并保存关键步骤截图。
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const origin = 'http://127.0.0.1:' + (process.env.PORT || 3100),
@@ -11,11 +12,14 @@ p.on('console', (e) => {
   if (e.type() === 'error') errors.push(e.text())
 })
 p.setDefaultTimeout(14000)
+// text 为页面上要精确匹配的可见文本。
 const click = async (text) => p.getByText(text, { exact: true }).first().click()
+// name 为截图文件名，不含扩展名。
 const snap = async (name) => {
   await p.waitForTimeout(220)
   await p.screenshot({ path: 'docs/evidence/' + mode + '-' + name + '.png', fullPage: true })
 }
+// 用浏览器当前 Cookie 读取主 API 快照。
 const state = async () => (await (await p.request.get(origin + '/api/state')).json()).state
 try {
   await p.goto(origin)

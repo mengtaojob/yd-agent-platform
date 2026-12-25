@@ -1,3 +1,4 @@
+// 启动独立钱包账户站点，验证签名登录、会话隔离、权限和切换钱包状态。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -34,23 +35,28 @@ const exited = once(service, 'exit')
 let browser
 let api
 
+/** 用请求上下文 client 向 path 发送 JSON data，headers 为附加请求头。 */
 function post(client, path, data, headers = {}) {
   return client.post(path, { data, headers: { Origin: origin, ...headers } })
 }
 
+/** 解析成功的 HTTP 响应 response，失败时包含响应内容。 */
 async function json(response) {
   assert(response.ok(), [response.status(), await response.text()].join(' '))
   return response.json()
 }
 
+/** 通过 client 的 Cookie 获取当前账户快照。 */
 async function state(client) {
   return (await json(await client.get('/api/state'))).state
 }
 
+/** 用 client 发送主 API 动作 op，data 为动作载荷。 */
 function act(client, op, data) {
   return post(client, '/api/' + op, data, { 'Idempotency-Key': randomUUID() })
 }
 
+/** 为测试钱包 account 创建浏览器页面并装入签名接口。 */
 async function walletPage(account) {
   const page = await browser.newPage({ baseURL: origin })
   await page.exposeFunction('signPlatformMessage', (hex, address) => {

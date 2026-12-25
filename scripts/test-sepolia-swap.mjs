@@ -1,3 +1,4 @@
+// 用专用测试账户验证真实 Sepolia 上的双向报价、兑换和转账结果。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'

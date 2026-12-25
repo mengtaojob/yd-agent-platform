@@ -1,3 +1,4 @@
+// 用专用测试账户验证真实 Sepolia 上的 Aave 页面存取及回执匹配。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -85,6 +86,7 @@ try {
 
   const before = await aaveBalances(chain, account.address)
   assert(before.eth > amount)
+  /** name 为回执链接名称，action 为存入或提取，返回核验通过的链上回执。 */
   async function receipt(name, action) {
     try {
       const link = page.getByRole('link', { name, exact: true })

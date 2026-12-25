@@ -23,6 +23,7 @@ for (const log of await logs()) {
   const who = accounts.get(account.toLowerCase())
   const id = kind === 9 ? s.ledger.find((r) => r.tx === log.transactionHash)?.id : keys.get(log.args.id)
   assert(who && id, '未知账户或业务号')
+  /** 从链上事件构建流水。from/to 为账户 ID，label 为类型，n 为最小单位金额，coin 为币种。 */
   function line(from, to, label, n = amount, coin = 'USDC') {
     const seq = rows.length + 1
     rows.push({

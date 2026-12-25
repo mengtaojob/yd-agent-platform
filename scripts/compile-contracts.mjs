@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 
+/** 通过编译器 solc 编译 contracts 中的 filename，返回各合约的 ABI 与部署字节码。 */
 export function compile(solc, filename = 'Nexus.sol') {
   const source = readFileSync('contracts/' + filename, 'utf8')
   const output = JSON.parse(

@@ -1,3 +1,4 @@
+// 单测事件游标的增量裁剪与还原，覆盖身份、代次和事件缺口变化。
 import { initial, event, snapshot } from '../packages/domain/core'
 import { cursor, restoreEvents, trimEvents } from '../packages/domain/events'
 import assert from 'node:assert/strict'

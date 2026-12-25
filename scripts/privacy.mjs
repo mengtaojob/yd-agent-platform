@@ -1,3 +1,4 @@
+// 用多个浏览器会话验证办公室访问、状态裁剪和社区可见性。
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const origin = 'http://127.0.0.1:' + (process.env.PORT || 3100),
@@ -8,6 +9,7 @@ const sessions = await Promise.all(
     p.setDefaultTimeout(7000)
     await p.goto(origin + '/me')
     await p.locator('header').waitFor()
+    // op 为动作名，data 为提交载荷，code 为预期 HTTP 状态。
     const api = async (op, data, code = 200) => {
       const r = await p.request.post(origin + '/api/' + op, {
         data,
@@ -16,6 +18,7 @@ const sessions = await Promise.all(
       assert.equal(r.status(), code)
       return (await r.json()).state
     }
+    // 使用本页会话读取快照，便于比较不同用户的返回数据。
     const read = async () => (await (await p.request.get(origin + '/api/state')).json()).state
     return { p, api, read }
   }),

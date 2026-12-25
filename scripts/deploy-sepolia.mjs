@@ -1,3 +1,4 @@
+// 用专用测试账户部署 Sepolia 演示合约，分步更新部署清单。
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createPublicClient, createWalletClient, formatEther, getAddress, http, parseAbi } from 'viem'
@@ -32,6 +33,7 @@ const deployment = existsSync(deploymentFile)
 assert.equal(deployment.chainId, sepolia.id)
 assert.equal(deployment.rehearsal, rehearsal)
 assert.equal(deployment.deployer, account.address, '重新运行部署时须使用原测试账户')
+/** 写入当前部署进度，供中断后恢复。 */
 function persist() {
   const temporary = deploymentFile + '.tmp'
   writeFileSync(temporary, JSON.stringify(deployment, null, 2) + '\n')
@@ -40,6 +42,7 @@ function persist() {
 const contracts = compile((await import('solc')).default)
 const tokenInfo = parseAbi(['function totalSupply() view returns (uint256)', 'function decimals() view returns (uint8)', 'function balanceOf(address) view returns (uint256)'])
 const newToken = contracts.DemoToken
+/** step 为清单步骤名，send 为首次执行时返回哈希的发送函数。 */
 async function confirm(step, send) {
   let hash = deployment.transactions[step]
   if (!hash) {
@@ -52,6 +55,7 @@ async function confirm(step, send) {
   assert.equal(receipt.status, 'success', step + ' 交易执行失败，请检查交易回执')
   return receipt
 }
+/** 部署产物 contract，args 为构造参数，step 为清单中的步骤名。 */
 async function deploy(step, contract, args) {
   const receipt = await confirm(step, () => wallet.deployContract({
     abi: contract.abi, bytecode: '0x' + contract.evm.bytecode.object, args,
@@ -77,17 +81,20 @@ if (process.argv.includes('--tasks-only')) {
   const usd = await deploy('MockUSDC', newToken, ['MockUSDC', 6, 1000000000000n])
   const yd = await deploy('YD', newToken, ['YD', 0, 1000000n])
   const nexus = await deploy('Nexus', contracts.Nexus, [usd, yd, 100000000n])
+  // functionName 为要读取的 Nexus 无参方法。
   const readNexus = (functionName) => client.readContract({ address: nexus, abi: contracts.Nexus.abi, functionName })
   const vault = await readNexus('vault')
   assert(await client.getCode({ address: vault }), '金库未部署')
   assert.equal(await readNexus('scheduler'), account.address)
   assert.equal(await readNexus('usd'), usd)
   assert.equal(await readNexus('yd'), yd)
+  // address 为代币收款方，amount 为最小单位金额。
   const tokenTransfer = (address, amount) => wallet.writeContract({
     address, abi: newToken.abi, functionName: 'transfer', args: [nexus, amount],
   })
   await confirm('fundYD', () => tokenTransfer(yd, 100500n))
   await confirm('fundMockUSDC', () => tokenTransfer(usd, 100000000n))
+  // address 为代币合约，functionName 与 args 为读取方法和 ABI 参数。
   const tokenRead = (address, functionName, args = []) =>
     client.readContract({ address, abi: tokenInfo, functionName, args })
   assert.equal(await tokenRead(yd, 'totalSupply'), 1000000n)

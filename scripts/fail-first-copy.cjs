@@ -1,3 +1,4 @@
+// 文案委托重试验收用的故障注入脚本。
 // 仅在独立 Anvil 的 Next 服务启动时用 node -r 加载，每次启动只中断一次模型请求。
 if (process.env.YD_ISOLATED !== 'yes' || process.env.YD_SEPOLIA_REHEARSAL !== 'yes')
   throw Error('仅允许独立演练')

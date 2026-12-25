@@ -1,3 +1,4 @@
+// 验证本机链启动校验能识别业务数据库缺失。
 // 在已部署的本机链上模拟切错应用数据库。只读取合约，不向链发送交易。
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'

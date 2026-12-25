@@ -1,3 +1,4 @@
+// 验证公开交付作品须经作者授权，以及收藏隐私和定向回复。
 import { initial, snapshot } from '../packages/domain/core'
 import { command } from '../packages/domain/actions'
 import assert from 'node:assert/strict'

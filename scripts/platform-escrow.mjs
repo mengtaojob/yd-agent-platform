@@ -1,3 +1,4 @@
+// 验证平台指定作者任务的发单、交付、结算和退款，使用独立站点数据库。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -41,6 +42,7 @@ const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'star
 const exited = once(server, 'exit')
 let browser
 
+/** 在浏览器中注入测试钱包 account，并完成平台签名登录。 */
 async function walletPage(account) {
   const page = await browser.newPage({ baseURL: origin })
   await page.exposeFunction('walletRpc', async (method, params = []) => {
@@ -71,6 +73,7 @@ async function walletPage(account) {
   return page
 }
 
+/** 读取发单人、作者及托管三方余额用于结算对比。 */
 async function balances() {
   const { number: blockNumber } = await chain.getBlock()
   return Promise.all([payer.address, author.address, deployment.taskEscrow].map((account) =>

@@ -1,3 +1,4 @@
+// 验证 YD 奖励去重、预算、推广扣费、转账与仲裁升级通知。
 import assert from 'node:assert/strict'
 import { initial } from '../packages/domain/core'
 import { command } from '../packages/domain/actions'
@@ -6,6 +7,7 @@ import { rank } from '../packages/domain/fair'
 import { economy, escalateCase } from '../packages/domain/economy'
 const s = initial('从发布开始')
 // 本测试隔离奖励规则，三轮服务实际调用另见 integration.ts。
+/** name 为测试 Agent 名称；id 可选，用于指定已有 Agent 的版本更新。 */
 function publish(name: string, id?: string) {
   const { id: key } = command(s, 'clay', 'register', {
     ...agentForm,

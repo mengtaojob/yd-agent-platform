@@ -1,3 +1,4 @@
+// 验证历史快照样本、归档升级和任务表单的区间预算及附件限制。
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { bj } from '../packages/domain/model'

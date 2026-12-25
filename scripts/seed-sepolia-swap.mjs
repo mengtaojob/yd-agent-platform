@@ -1,3 +1,4 @@
+// 为 Sepolia 的 YD/MockUSDC 单池设初始价格并补充测试流动性。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
@@ -32,12 +33,14 @@ const token1 = swapTokens.yd.address
 assert(token0.toLowerCase() < token1.toLowerCase())
 const amount0Desired = 1000n * 10n ** 6n
 const amount1Desired = 1000n
-// One YD per MockUSDC, in raw units for token1/token0.
+// 初始价格为 1 MockUSDC 兑 1 YD，按 token1/token0 的最小单位表示。
 const sqrtPriceX96 = (2n ** 96n) / 1000n
 const positions = { address: uniswapSepolia.positions, abi: positionAbi }
+// pool 为要检查的 V3 池地址。
 const liquidity = async (pool) => client.readContract({ address: pool, abi: poolAbi, functionName: 'liquidity' })
 let pool = await getSwapPool(client)
 
+/** 提交交易描述 call，并等待成功回执。 */
 async function send(call) {
   const { request } = await client.simulateContract({ ...call, account: account.address })
   const hash = await wallet.writeContract({ ...request, account })

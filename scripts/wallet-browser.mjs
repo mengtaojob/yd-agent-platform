@@ -1,3 +1,4 @@
+// 用独立 Anvil 和浏览器注入钱包验证连接、签名登录及链上 YD 转账。
 import assert from 'node:assert/strict'
 import { chromium, request } from 'playwright'
 import { createWalletClient, hexToString, http } from 'viem'
@@ -61,6 +62,7 @@ try {
 
   await page.goto(origin + '/wallet')
   const wallet = page.locator('section').filter({ has: page.getByRole('heading', { name: '外部钱包', exact: true }) })
+  // name 为钱包页面按钮的精确可访问名称。
   const button = (name) => wallet.getByRole('button', { name, exact: true })
   assert.equal((await api.get('/api/wallet/balance')).status(), 401)
   await button('连接外部钱包').click()

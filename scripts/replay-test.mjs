@@ -1,3 +1,4 @@
+// 对测试数据库副本执行两遍链上回放，验证补齐缺行和重复执行幂等性。
 import { DatabaseSync } from 'node:sqlite'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'

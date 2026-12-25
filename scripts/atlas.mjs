@@ -1,3 +1,4 @@
+// 生成 docs/atlas 下的项目图解及预览，读取仓库已有素材。
 import { readFileSync, mkdirSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
@@ -11,13 +12,16 @@ const ink = '#151933',
   pink = '#ff7d72',
   sky = '#86ceff',
   paper = '#fffaf0'
+// name 选择图标，size 为输出尺寸。
 const ico = (name, size = 39) =>
   renderToStaticMarkup(createElement(icons[name], { size, strokeWidth: 2.4 }))
+// name 是 public 下要嵌入的素材名。
 const asset = (name) =>
   'data:image/' +
   (name.endsWith('svg') ? 'svg+xml' : 'webp') +
   ';base64,' +
   readFileSync('public/' + name).toString('base64')
+// x/y 为中心，r 为外半径，n 为星芒尖角数。
 const burst = (x, y, r, n = 13) =>
   '<polygon points="' +
   Array.from({ length: n * 2 }, (_, i) =>
@@ -28,6 +32,7 @@ const burst = (x, y, r, n = 13) =>
   ).join(' ') +
   '"/>'
 // 漫画主角，共用轮廓与面罩，在各分镜使用不同装备。
+/** cat 切换角色造型，color 为强调色，tool 指定角色的道具图标。 */
 function hero(cat = false, color = gold, tool = 'Zap') {
   return `<svg class="hero" viewBox="0 0 300 255" fill="${color}" stroke="${ink}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
 <g transform="rotate(-9 150 130)">
@@ -42,13 +47,18 @@ ${cat ? `<path d="M74 92L75 17Q84 7 130 48Q156 41 185 51Q234 12 242 34L231 100C2
 </g></svg>`
 }
 const arrow = '<div class="arrow">➜</div>'
+// items 为流程片段，cls 为附加样式类。
 const line = (items, cls = '') =>
   `<div class="flow ${cls}">${items.map(([icon, title, desc, c]) => `<div class="node" style="--tone:${c || gold}"><div class="icon">${ico(icon)}</div><b>${title}</b><p>${desc}</p></div>`).join(arrow)}</div>`
+// id 为章节编号，name 为标题，kicker 为辅助文案，c 为章节颜色。
 const sec = (id, name, kicker, c = gold) =>
   `<div class="sec"><b style="background:${c}">${id}</b><h2>${name}</h2><hr><em>${kicker}</em></div>`
+// icon 为图标，title 与 desc 为卡片标题及正文，c 为强调色。
 const block = (icon, title, desc, c = gold) =>
   `<div class="block"><div class="icon" style="--tone:${c}">${ico(icon, 35)}</div><div><b>${title}</b><p>${desc}</p></div></div>`
+// icon 为图标名，text 为项目文字。
 const small = (icon, text) => `<span class="small">${ico(icon, 27)}${text}</span>`
+// text 为标签文案，c 为背景色。
 const chip = (text, c = gold) => `<strong style="background:${c}">${text}</strong>`
 const style = `
 *{box-sizing:border-box} body{margin:0;width:1800px;color:${ink};font:600 26px/1.38 "PingFang SC","Arial",sans-serif;background:${paper};-webkit-print-color-adjust:exact}

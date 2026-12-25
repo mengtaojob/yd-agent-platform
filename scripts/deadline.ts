@@ -1,3 +1,4 @@
+// 验证 Worker 在截止时回收席位、拒绝晚稿并按有效交付决定去向。
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { command } from '../packages/domain/actions'

@@ -1,3 +1,4 @@
+// 在隔离 SQLite 中直接放入匹配作业，验证独立 Agent 的竞稿和重试。
 import { tx, read, save } from '../packages/storage/db'
 import { enqueue } from '../packages/domain/core'
 import { sleep } from '../packages/agent-sdk/gateway'

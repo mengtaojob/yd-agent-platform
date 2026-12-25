@@ -1,3 +1,4 @@
+// 杀掉正在处理作业的 Worker，验证剩余 Worker 在租约到期后接管。
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -11,11 +12,14 @@ Object.assign(process.env, {
   YD_DELAY: '1100',
 })
 const { read, tx, save } = await import('../packages/storage/db')
+// args 为脚本路径和参数，统一以 tsx 加载 TypeScript 子进程。
 const launch = (...args: string[]) =>
   spawn(process.execPath, ['--import', 'tsx', ...args], { stdio: 'inherit' })
 const service = launch('apps/demo-agents/service.ts', '4711')
 const workers = [launch('apps/worker/main.ts', 'test1'), launch('apps/worker/main.ts', 'test2')]
+// 读取快照场景的最新状态用于查询队列。
 const current = () => tx(() => read('快照'))
+/** 每 40 毫秒检查条件 fn，直到满足或超时。 */
 async function until(fn: () => boolean) {
   for (let i = 0; i < 350; i++) {
     if (fn()) return

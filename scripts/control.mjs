@@ -1,3 +1,4 @@
+// npm 的本机进程管理入口，通过参数选择启动链、停止进程或归档重置数据。
 import { readFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'

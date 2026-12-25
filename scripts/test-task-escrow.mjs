@@ -1,3 +1,4 @@
+// 验证 Sepolia TaskEscrow 合约的发单、验收、到期退款和错误路径。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import solc from 'solc'
@@ -19,16 +20,21 @@ const owner = privateKeyToAccount(process.env.YD_SEPOLIA_PRIVATE_KEY)
 assert(rehearsal && address && deployer === owner.address)
 const [author, other] = (await client.getAddresses()).filter(a => a !== deployer)
 const abi = compile(solc, 'TaskEscrow.sol').TaskEscrow.abi
+// functionName 为写方法，args 为 ABI 参数，account 默认为发单账户。
 const call = (functionName, args, account = owner) => ({ address, abi, account, functionName, args })
+// functionName 与 args 传给只读合约调用。
 const read = (functionName, ...args) => client.readContract({ address, abi, functionName, args })
+/** 执行交易描述 request 并检查回执成功。 */
 async function send(request) {
   const hash = await client.writeContract(request)
   const receipt = await client.waitForTransactionReceipt({ hash })
   assert.equal(receipt.status, 'success')
 }
+// request 为预期回滚的调用，reason 匹配预期错误。
 const reject = (request, reason) => assert.rejects(client.simulateContract(request), reason)
 for (const [token, amount, label] of [[yd, 7n, 'YD'], [usd, 1250000n, 'MockUSDC']]) {
   const balance = who => client.readContract({ address: token, abi: erc20Abi, functionName: 'balanceOf', args: [who] })
+  // 按部署人、作者、托管合约、Nexus 的顺序采集对账余额。
   const balances = () => Promise.all([deployer, author, address, nexus].map(balance))
   const [payer, recipient, locked, pool] = await balances()
   const id = await read('count', deployer) + 1n

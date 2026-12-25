@@ -1,3 +1,4 @@
+// 验证本地 EVM 模式的上架奖励、钱包断开及按次雇佣真实账本记录。
 import assert from 'node:assert/strict'
 import { client } from './client'
 import { agentForm, U } from '../packages/domain/model'

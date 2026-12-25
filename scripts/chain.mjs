@@ -1,3 +1,4 @@
+// 本地 EVM 部署、链上意图执行和账本对账入口，对应 contracts/Nexus.sol。
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import {
   createPublicClient,
@@ -18,18 +19,24 @@ import assert from 'node:assert/strict'
 import { compile } from './compile-contracts.mjs'
 
 export { compile }
+// 本机 Anvil 的只读客户端，发送交易时复用它的 RPC 连接。
 export const client = createPublicClient({
   chain: foundry,
   transport: http(anvilRpcUrl, { retryCount: 0 }),
   pollingInterval: 80,
   cacheTime: 0,
 })
+// method 为 RPC 方法名，params 为参数列表。
 const request = (method, params = []) => client.request({ method, params })
 const file = '.local/deployment.json',
   scene = '本机链'
+/** 将业务字符串 s 转换为合约可用的 bytes32 标识。 */
 export const hash = (s) => keccak256(toBytes(s))
+// m 是带状态修订号的链上意图，键覆盖动作、业务 ID 和修订号。
 const moveKey = (m) => hash(m.op + '|' + m.id + '|' + m.rev)
+// 将合约区块时间从秒转换为领域层使用的毫秒。
 const blockTime = async () => Number((await client.getBlock()).timestamp) * 1000
+/** deadline 和 latest 分别为截止和最新链上时间（毫秒），必要时在 Anvil 挖块确认到期。 */
 async function confirmElapsed(deadline, latest) {
   if (latest < deadline && deadline <= Date.now()) {
     await request('evm_mine')
@@ -37,10 +44,12 @@ async function confirmElapsed(deadline, latest) {
   }
   return latest
 }
+/** 校验目标确为 chain ID 31337 的本机 Anvil。 */
 export async function guard() {
   assert.equal(await client.getChainId(), 31337, '网络不符')
   assert.match(await request('web3_clientVersion'), /anvil/i)
 }
+/** 用已解锁的 from 发送 data 到 to 并等成功回执，部署时 to 省略。 */
 async function send(from, to, data) {
   const req = { from, to, data }
   await request('eth_estimateGas', [req])
@@ -49,11 +58,15 @@ async function send(from, to, data) {
   assert.equal(receipt.status, 'success')
   return receipt
 }
+/** 用 from 调用 contract 的方法 name，args 为 ABI 参数列表。 */
 export const write = (from, contract, name, args) =>
   send(from, contract.address, encodeFunctionData({ abi: contract.abi, functionName: name, args }))
+/** 读取 contract 的方法 name，args 为按 ABI 顺序传入的参数。 */
 export const query = (contract, name, ...args) =>
   client.readContract({ address: contract.address, abi: contract.abi, functionName: name, args })
+/** 读取本地部署清单，包含账户映射、合约地址和 ABI。 */
 export const deployment = () => JSON.parse(readFileSync(file, 'utf8'))
+/** 在空的本机演示链部署合约、分配初始余额并保存应用场景。 */
 async function deploy() {
   await guard()
   if (existsSync(file)) {
@@ -71,6 +84,7 @@ async function deploy() {
     seed = initial(scene)
   assert(users.length >= seed.users.length)
   const compiled = compile((await import('solc')).default)
+  /** 部署编译产物 type，args 为构造函数参数。 */
   async function create(type, args) {
     const { abi, evm } = compiled[type],
       receipt = await send(
@@ -106,6 +120,7 @@ async function deploy() {
     { 奖励: seed.pool, DAO: seed.dao, 储备: seed.reserve },
   )
 }
+/** 读取 Nexus 自部署以来的 Applied 事件，供回执恢复与账本回放。 */
 export async function logs() {
   const { nexus } = deployment()
   return client.getContractEvents({
@@ -116,6 +131,7 @@ export async function logs() {
     toBlock: 'latest',
   })
 }
+/** 将领域意图 m 转换成具体合约调用，按业务幂等键恢复已执行交易。 */
 export async function applyMove(m) {
   await guard()
   const { nexus, admin, accounts, usd, yd } = deployment(),
@@ -124,6 +140,7 @@ export async function applyMove(m) {
     to = accounts[m.to]
   const key = moveKey(m),
     certKey = hash('cert' + key)
+  /** k 为操作键，from 为签名地址，name 为方法名，args 为固定键和业务 ID 后的参数。 */
   async function execute(k, from, name, ...args) {
     if (await query(nexus, 'done', k)) {
       const log = (await logs()).find((l) => l.args.key === k)
@@ -132,6 +149,7 @@ export async function applyMove(m) {
     }
     return write(from, nexus, name, [k, id, ...args])
   }
+  // token 为授权代币，n 为允许 Nexus 使用的最小单位数量。
   const approve = (token, n) => write(user, token, 'approve', [nexus.address, n])
   if (m.op === 'approve') return approve(usd, m.n)
   if (m.op === 'lock') {
@@ -187,6 +205,7 @@ export async function applyMove(m) {
   }
   throw Error('未知合约操作')
 }
+/** 同步待上链场景并回填回执。crash 为测试用中断开关，用来验证恢复能力。 */
 export async function sync(crash = false) {
   const pending = one('SELECT body FROM intents WHERE scene=?', scene)
   if (!pending) return
@@ -271,8 +290,10 @@ export async function sync(crash = false) {
     save(s)
   })
 }
+/** 基于已确认的链上时间推进到期案件并生成超时意图。 */
 export async function advanceDisputes() {
   if (blocked(scene) || !deployment().nexus.abi.some((item) => item.name === 'reviewTimeout')) return
+  // c 为案件记录，筛出有链上期限且仍在仲裁流程中的案件。
   const active = (c) => c.chainUntil && ['投票中', '待补交', '复验中', '升级处理'].includes(c.status)
   const next = tx(() => Math.min(...read(scene).cases.filter(active).map((c) => c.chainUntil)))
   if (!Number.isFinite(next)) return
@@ -284,6 +305,7 @@ export async function advanceDisputes() {
     if (c && expireDispute(s, c)) save(s)
   })
 }
+/** 对比数据库与链上的账户、托管、金库、奖励和 DAO 余额。 */
 export async function reconcile() {
   await guard()
   const row = one('SELECT body FROM scenes WHERE scene=?', scene)

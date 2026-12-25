@@ -1,3 +1,4 @@
+// 本机 EVM 合约回归，验证资金守恒、裁决结算与事务中断后的回执恢复。
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { advanceDisputes, client, sync, reconcile, write, deployment, hash, logs, guard } from './chain.mjs'
@@ -10,6 +11,7 @@ await guard()
 const scene = '本机链'
 
 const { nexus, accounts, yd, vault } = deployment()
+/** 以 user 在测试场景执行 op，d 为领域载荷，crash 指定同步时是否模拟中断。 */
 async function apply(op, d, user = 'mint', crash = false) {
   const x = tx(() => {
     const s = read(scene)
@@ -25,6 +27,7 @@ async function apply(op, d, user = 'mint', crash = false) {
   await sync()
   return x
 }
+// strategy 控制测试任务是否将本金存入收益金库。
 const start = async (strategy) => {
   const { id } = await apply('save', {
     ...taskForm(base),
@@ -48,6 +51,7 @@ const start = async (strategy) => {
   })
   return id
 }
+/** 结算任务 id。refund 控制退款，crash 控制同步中断演练。 */
 async function settle(id, refund = false, crash = false) {
   tx(() => {
     const s = read(scene),
@@ -68,6 +72,7 @@ async function settle(id, refund = false, crash = false) {
     1,
   )
 }
+// 为每次直接合约测试生成独立操作键。
 const key = () => hash(randomUUID())
 let id = await start(true)
 await assert.rejects(write(accounts.ops, vault, 'redeem', [hash(id)]))
@@ -109,6 +114,7 @@ await reconcile()
 assert.deepEqual((await logs()).slice(before).map((log) => log.args.kind), [11, 12])
 console.log('PASS 推广费链上回流与 YD 转账，确认后恢复各只有一笔')
 
+/** 将测试链时间推进 hours 小时并挖块。 */
 async function advanceHours(hours) {
   await client.request({ method: 'evm_increaseTime', params: [hours * 3600] })
   await client.request({ method: 'evm_mine', params: [] })

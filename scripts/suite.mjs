@@ -1,3 +1,4 @@
+// npm test 的离线验收入口，使用隔离数据库和端口执行单测与浏览器回归。
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -14,10 +15,12 @@ Object.assign(process.env, {
   YD_DELAY: '250',
   NEXT_TELEMETRY_DISABLED: '1',
 })
+/** 同步执行 Node 参数 args，遇到非零退出码立即终止全套测试。 */
 function run(...args) {
   const result = spawnSync(process.execPath, args, { stdio: 'inherit' })
   if (result.status !== 0) throw Error('测试失败 ' + args.join(' '))
 }
+// file 为 scripts 下的 TypeScript 文件名，不含扩展名。
 const ts = (file) => run('--import', 'tsx', 'scripts/' + file + '.ts')
 ts('cursor')
 ts('social')
@@ -30,8 +33,10 @@ ts('incentives')
 ts('deadline')
 ts('recovery')
 const fd = openSync('.local/suite-server.log', 'w')
+// 启动测试站点并把标准输出和错误写入套件日志。
 const start = () => spawn(process.execPath, ['scripts/start.mjs'], { stdio: ['ignore', fd, fd] })
 let app = start()
+/** 关闭测试站点并等待退出，以便复用端口重新启动。 */
 async function stop() {
   if (app.exitCode !== null || app.signalCode !== null) return
   const done = once(app, 'exit')
@@ -47,6 +52,7 @@ async function read() {
   assert(r.ok)
   return (await r.json()).state
 }
+/** 等待测试站点的状态接口就绪。 */
 async function ready() {
   for (let i = 0; i < 50; i++) {
     assert.equal(app.exitCode, null, '测试服务启动失败，请确认演示服务已停止')

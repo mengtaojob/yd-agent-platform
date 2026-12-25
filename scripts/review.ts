@@ -1,3 +1,4 @@
+// 验证 Agent 评测复核、重新上架后的价格和运营权限。
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { initial, snapshot } from '../packages/domain/core'
@@ -34,6 +35,7 @@ assert.equal(s.rewards.length, 1)
 assert.equal(s.audit.length, 2)
 console.log('PASS T01 复核退回、改版、旧版拦截、自动上架与奖励一次')
 command(s, 'mint', 'hire', { id, price: 0 })
+/** 将当前 Agent 改为 USDC 最小单位价格 price，并完成三轮新版评测。 */
 function relist(price: number) {
   command(s, 'clay', 'register', { ...body, id, manual: false, price })
   for (let i = 1; i <= 3; i++) finish(s, s.jobs.at(-1)!, { output: { text: '新版样例' } })
