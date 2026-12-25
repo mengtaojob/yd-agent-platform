@@ -4,7 +4,7 @@ import { sepolia } from 'viem/chains'
 import { sepoliaConfig } from '../storage/sepolia.mjs'
 import { platformTaskAmount, platformTaskLabel, taskEscrowAbi, type ChainTask, type ChainTaskNetwork } from './task-escrow'
 
-// Existing public deployment verified in docs/11-本地部署指南.md.
+// 公开部署地址见 docs/11-本地部署指南.md。
 const publicDeployment = {
   ready: true,
   chainId: sepolia.id,
@@ -13,6 +13,7 @@ const publicDeployment = {
   taskEscrow: '0x912FF92Da574115d518FF6eA7cC2f640336176de',
 }
 
+/** 为 /api/platform-escrow 读取部署清单并创建 Sepolia 只读客户端。 */
 export function platformEscrow() {
   const cfg = sepoliaConfig()
   const path = cfg.deploymentFile
@@ -32,6 +33,7 @@ export function platformEscrow() {
 
 type Deployment = ReturnType<typeof platformEscrow>
 
+/** 使用 deployment 固定读取区块。传入 task 时依次附带发单人、作者和托管合约的 YD 余额。 */
 export async function escrowSnapshot(deployment: Deployment, task?: ChainTask): Promise<ChainTaskNetwork> {
   const { escrow, token, rpc, rehearsal } = deployment
   const [chainId, block] = await Promise.all([rpc.getChainId(), rpc.getBlock()])
@@ -47,6 +49,7 @@ export async function escrowSnapshot(deployment: Deployment, task?: ChainTask): 
   return { escrow, token, rehearsal, block: block.number.toString(), blockHash: block.hash, timestamp: Number(block.timestamp), balances }
 }
 
+/** 用 deployment 核对 hash 对应的回执，并与平台任务 task 的发单或结算参数匹配。 */
 export async function escrowReceipt(deployment: Deployment, task: ChainTask, hash: Hex) {
   const { escrow, token, rpc, rehearsal } = deployment
   if (task.escrow !== escrow || task.token !== token) return
@@ -61,6 +64,7 @@ export async function escrowReceipt(deployment: Deployment, task: ChainTask, has
   if (block.hash !== receipt.blockHash) return { pending: true } as const
   if (receipt.status !== 'success' || receipt.to?.toLowerCase() !== escrow.toLowerCase()) return
   const logs = receipt.logs.filter((log) => log.address.toLowerCase() === escrow.toLowerCase())
+  // 首次同步匹配 Posted 并登记链上订单号，后续同步匹配 Settled 并登记结算结果。
   if (!task.postHash) {
     if (receipt.from.toLowerCase() !== task.owner.toLowerCase()) return
     const posted = parseEventLogs({ abi: taskEscrowAbi, logs, eventName: 'Posted', strict: true })
