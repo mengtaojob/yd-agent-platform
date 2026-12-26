@@ -62,11 +62,11 @@ export async function escrowReceipt(deployment: Deployment, task: ChainTask, has
   }
   const block = await rpc.getBlock({ blockNumber: receipt.blockNumber })
   if (block.hash !== receipt.blockHash) return { pending: true } as const
-  if (receipt.status !== 'success' || receipt.to?.toLowerCase() !== escrow.toLowerCase()) return
+  if (receipt.status !== 'success') return
+  // 钱包可经批量交易合约调用托管。用托管合约发出的事件核对实际参与者和订单。
   const logs = receipt.logs.filter((log) => log.address.toLowerCase() === escrow.toLowerCase())
   // 首次同步匹配 Posted 并登记链上订单号，后续同步匹配 Settled 并登记结算结果。
   if (!task.postHash) {
-    if (receipt.from.toLowerCase() !== task.owner.toLowerCase()) return
     const posted = parseEventLogs({ abi: taskEscrowAbi, logs, eventName: 'Posted', strict: true })
       .find(({ args }) => args.owner === task.owner && args.id.toString() === task.preparedId && args.author === task.author &&
         args.token === token && args.amount === platformTaskAmount && args.title === platformTaskLabel(task.id) &&
@@ -77,7 +77,7 @@ export async function escrowReceipt(deployment: Deployment, task: ChainTask, has
   const settled = parseEventLogs({ abi: taskEscrowAbi, logs, eventName: 'Settled', strict: true })
     .find(({ args }) => args.owner === task.owner && args.id.toString() === task.orderId &&
       args.token === token && args.amount === platformTaskAmount &&
-      ((args.state === 2 && receipt.from.toLowerCase() === task.owner.toLowerCase() && args.recipient === task.author) ||
+      ((args.state === 2 && args.recipient === task.author) ||
         (args.state === 3 && args.recipient === task.owner)))
   if (settled) return { result: settled.args.state === 2 ? 'paid' : 'refunded' } as const
 }

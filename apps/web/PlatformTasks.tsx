@@ -48,6 +48,14 @@ export function PlatformTasks({ taskId }: { taskId: string }) {
   const expired = !!(task?.deadline && network && network.timestamp >= task.deadline)
 
   useEffect(() => {
+    const normalized = hash.toLowerCase()
+    if (normalized && (normalized === task?.postHash || normalized === task?.settleHash)) {
+      if (localStorage.getItem(hashKey)?.toLowerCase() === normalized) localStorage.removeItem(hashKey)
+      setHash('')
+    }
+  }, [hash, hashKey, task?.postHash, task?.settleHash])
+
+  useEffect(() => {
     if (pending) return
     let active = true
     let timer: ReturnType<typeof setTimeout>

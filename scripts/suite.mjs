@@ -90,5 +90,6 @@ try {
 } finally {
   await stop()
 }
+run('--import', 'tsx', 'scripts/platform-escrow-receipt.mjs')
 run('scripts/platform-wallet.mjs')
 console.log('全部离线套件通过')
