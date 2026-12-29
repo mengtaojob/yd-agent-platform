@@ -48,6 +48,12 @@ YD_TEST_BUILD=yes npm run build
 node --env-file=.local/deployer.env scripts/platform-escrow.mjs
 ```
 
+### Sepolia 添加流动性
+
+钱包登录后打开 [钱包 → 添加流动性](http://127.0.0.1:3000/wallet/liquidity)。页面仅向现有的 MockUSDC / YD V3 0.3% 池添加全范围仓位。输入整数 YD，核对按当前池价估算的 MockUSDC 上限。两种代币分别按需授权给仓位管理合约，已有足额授权会跳过。两项额度都满足后，单独点击「创建仓位」。交易使用 1% 的最低投入保护和 5 分钟截止时间，钱包需有 SepoliaETH。刷新后如有待确认交易，点击「核对已提交交易」查看原交易结果。建仓成功显示仓位编号、实际投入和回执链接。
+
+运行 `YD_TEST_BUILD=yes npm run build && node --import tsx scripts/test-sepolia-liquidity.mjs` 可用模拟钱包验证分步流程，无需测试币。
+
 ### Sepolia 兑换
 
 在 [钱包 → Sepolia 兑换](http://127.0.0.1:3000/wallet/swap) 使用已登录的 MetaMask。先选「YD → MockUSDC」、输入 4，获取报价后确认兑换。再选「MockUSDC → YD」、输入 2，获取报价后确认反向兑换。MetaMask 可能先弹出本次限额授权，再弹出兑换交易。每次完成后页面显示实际到账、余额和区块浏览器回执。
