@@ -20,3 +20,4 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - 代码按可独立验证的小批次交付。每批验证后，提交本次相关改动并推送到当前远程跟踪分支。
 - 完成回复末尾给出一个具体的下一步。需要用户验收时，给出入口和预期结果。
+- 每次回答结束时，根据当前上下文，提供 2～3 个可继续追问的问题。
