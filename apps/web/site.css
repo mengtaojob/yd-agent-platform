@@ -667,6 +667,9 @@ svg {
 }
 
 /* Sepolia 仓位的三组金额保持相同单位顺序。 */
+.btn.lp-add {
+  color: white;
+}
 .lp-active {
   color: #08634c;
   background: #e1f8ef;

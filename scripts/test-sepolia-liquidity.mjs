@@ -63,6 +63,41 @@ const logs = ['Transfer', 'IncreaseLiquidity'].map((eventName, i) => ({
 }))
 let browser, page
 let mining = false
+let holder = owner.address
+let fees = 0n
+let withdrawn = false
+function payoutLogs(remove) {
+  const amount = remove ? 1984079n : 500n
+  const yd = remove ? 1n : 0n
+  const event = (eventName, types, values) => ({
+    ...logs[1],
+    topics: encodeEventTopics({ abi: holdingsAbi, eventName, args: { tokenId: 42n } }),
+    data: encodeAbiParameters(
+      types.map((type) => ({ type })),
+      values,
+    ),
+  })
+  const transfer = (address, value) => ({
+    ...logs[1],
+    address,
+    topics: encodeEventTopics({
+      abi: erc20Abi,
+      eventName: 'Transfer',
+      args: { from: pool, to: owner.address },
+    }),
+    data: numberToHex(value, { size: 32 }),
+  })
+  return [
+    event('Collect', ['address', 'uint256', 'uint256'], [owner.address, amount, yd]),
+    transfer(swapTokens.usd.address, amount),
+    ...(remove
+      ? [
+          event('DecreaseLiquidity', ['uint128', 'uint256', 'uint256'], [1992n, amount, yd]),
+          transfer(swapTokens.yd.address, yd),
+        ]
+      : []),
+  ]
+}
 try {
   for (let i = 0; i < 80; i++) {
     if (
@@ -90,7 +125,11 @@ try {
         blockNumber: '0x1',
         blockHash: zeroHash,
         status: '0x1',
-        logs: sent.at(-1) === 'mint' ? logs : [],
+        logs: ['mint', 'increase'].includes(sent.at(-1))
+          ? logs
+          : ['collect', 'withdraw'].includes(sent.at(-1))
+            ? payoutLogs(withdrawn)
+            : [],
       }
     assert(['eth_call', 'eth_sendTransaction'].includes(method), method)
     const [tx] = params
@@ -106,6 +145,21 @@ try {
         assert.deepEqual(args, [manager, asset === 'yd' ? 2n : 1984127n])
         approved[asset] = args[1]
         sent.push(asset)
+      } else if (functionName === 'increaseLiquidity') {
+        assert.equal(args[0].tokenId, 42n)
+        sent.push('increase')
+      } else if (functionName === 'multicall') {
+        const calls = args[0].map((data) => decodeFunctionData({ abi: holdingsAbi, data }))
+        assert.equal(calls.at(-1).functionName, 'collect')
+        assert.equal(calls.at(-1).args[0].recipient, owner.address)
+        if (calls.length === 2) {
+          assert.equal(calls[0].functionName, 'decreaseLiquidity')
+          assert.equal(calls[0].args[0].amount1Min, 1n)
+          assert.equal(calls[0].args[0].liquidity, 1992n)
+          withdrawn = true
+        }
+        fees = 0n
+        sent.push(withdrawn ? 'withdraw' : 'collect')
       } else {
         assert.equal(functionName, 'mint')
         assert.equal(tx.to.toLowerCase(), manager.toLowerCase())
@@ -136,7 +190,7 @@ try {
         3000,
         -887220,
         887220,
-        1992n,
+        withdrawn ? 0n : 1992n,
         0n,
         0n,
         0n,
@@ -144,7 +198,10 @@ try {
       ],
       liquidity: 1001992n,
       decreaseLiquidity: [1984079n, 1n],
-      collect: [0n, 0n],
+      collect: [fees, 0n],
+      ownerOf: holder,
+      increaseLiquidity: [1992n, 1984080n, 2n],
+      multicall: [],
       allowance: approved[asset],
       mint: [42n, 1992n, 1984080n, 2n],
     }[functionName]
@@ -198,7 +255,29 @@ try {
   await page.getByText('1.984079', { exact: true }).waitFor()
   await page.getByText('待领取手续费', { exact: true }).waitFor()
   assert.deepEqual(sent, ['usd', 'yd', 'mint'])
-  console.log('PASS 分笔限额授权、刷新跳过已有额度、独立建仓和回执核对')
+  assert(await button('领取手续费').isDisabled())
+  await button('全部撤回').click()
+  await button('取消').click()
+  assert.equal(sent.length, 3)
+  await page.getByText('追加流动性', { exact: true }).click()
+  holder = zeroAddress
+  await button('3. 追加到仓位 #42').click()
+  await page.getByText('仓位不属于当前登录钱包。').waitFor()
+  assert.equal(sent.length, 3)
+  holder = owner.address
+  await button('3. 追加到仓位 #42').click()
+  await page.getByText(/仓位 #42 追加成功/).waitFor()
+  fees = 500n
+  await page.getByText('我的流动性仓位', { exact: true }).click()
+  await button('领取手续费').click()
+  await button('确认领取').click()
+  await page.getByText(/领取成功，收到 0.0005 MockUSDC/).waitFor()
+  await button('全部撤回').click()
+  await button('确认全部撤回').click()
+  await page.getByText(/撤回成功，收到 1.984079 MockUSDC 和 1 YD/).waitFor()
+  await page.getByText('已撤出', { exact: true }).waitFor()
+  assert.deepEqual(sent, ['usd', 'yd', 'mint', 'increase', 'collect', 'withdraw'])
+  console.log('PASS 分步建仓、回执恢复、持仓查询、归属校验、追加、领取和全部撤回')
 } catch (e) {
   if (page) console.error((await page.locator('body').innerText()).slice(-550))
   throw e

@@ -1,5 +1,9 @@
 import {
   erc20Abi,
+  encodeFunctionData,
+  parseEventLogs,
+  type TransactionReceipt,
+  type Hex,
   isAddressEqual,
   maxUint128,
   parseAbi,
@@ -7,10 +11,14 @@ import {
   type Address,
   type PublicClient,
 } from 'viem'
-import { manager, positionAbi } from './sepolia-liquidity'
+import { manager, positionAbi, mintCall, type Deposit } from './sepolia-liquidity'
 import { getSwapPool, poolAbi, swapFee, swapTokens } from './sepolia-swap'
 
 export const holdingsAbi = parseAbi([
+  'function increaseLiquidity((uint256 tokenId,uint256 amount0Desired,uint256 amount1Desired,uint256 amount0Min,uint256 amount1Min,uint256 deadline) params) payable returns (uint128,uint256,uint256)',
+  'function multicall(bytes[] data) payable returns (bytes[] results)',
+  'event Collect(uint256 indexed tokenId,address recipient,uint256 amount0,uint256 amount1)',
+  'event DecreaseLiquidity(uint256 indexed tokenId,uint128 liquidity,uint256 amount0,uint256 amount1)',
   'function tokenOfOwnerByIndex(address owner,uint256 index) view returns (uint256)',
   'function ownerOf(uint256 tokenId) view returns (address)',
   'function positions(uint256 tokenId) view returns (uint96,address,address,address,uint24,int24,int24,uint128,uint256,uint256,uint128,uint128)',
@@ -152,4 +160,86 @@ export async function initialDeposit(client: PublicClient, tokenId: bigint, bloc
   })
   if (!log) throw Error('未找到首次投入记录。')
   return { amounts: [log.args.amount0, log.args.amount1] as const, hash: log.transactionHash }
+}
+
+export async function verifyHolding(client: PublicClient, owner: Address, id: bigint) {
+  const block = await client.getBlock()
+  const holder = await client.readContract({
+    ...contract,
+    functionName: 'ownerOf',
+    args: [id],
+    blockNumber: block.number,
+  })
+  if (!isAddressEqual(holder, owner)) throw Error('仓位不属于当前登录钱包。')
+  const position = await readPosition(client, owner, id, block.number)
+  if (!position) throw Error('仓位不属于项目兑换池。')
+  return { position, timestamp: block.timestamp }
+}
+
+export function increaseCall(id: bigint, amounts: Deposit, timestamp: bigint) {
+  const { amount0Desired, amount1Desired, amount0Min, amount1Min, deadline } = mintCall(
+    zeroAddress,
+    amounts,
+    timestamp,
+  ).args[0]
+  return {
+    ...contract,
+    functionName: 'increaseLiquidity',
+    args: [{ tokenId: id, amount0Desired, amount1Desired, amount0Min, amount1Min, deadline }],
+  } as const
+}
+
+// 同一仓位管理合约内原子执行减仓和领取，防止只减仓而本金仍留在合约中。
+export function payoutCall(owner: Address, position: Holding, withdraw: boolean, timestamp: bigint) {
+  const { tokenId, liquidity, principal, claim } = position
+  const calls: Hex[] = []
+  const minimum = (n: bigint) => (n * 99n + 99n) / 100n
+  if (withdraw) {
+    if (!liquidity || (!principal[0] && !principal[1])) throw Error('没有可撤回的本金。')
+    calls.push(
+      encodeFunctionData({
+        abi: holdingsAbi,
+        functionName: 'decreaseLiquidity',
+        args: [
+          {
+            tokenId,
+            liquidity,
+            amount0Min: minimum(principal[0]),
+            amount1Min: minimum(principal[1]),
+            deadline: timestamp + 300n,
+          },
+        ],
+      }),
+    )
+  } else if (!claim[0] && !claim[1]) throw Error('当前没有可领取的代币。')
+  calls.push(
+    encodeFunctionData({
+      abi: holdingsAbi,
+      functionName: 'collect',
+      args: [collectArgs(tokenId, owner)],
+    }),
+  )
+  return { ...contract, functionName: 'multicall', args: [calls] } as const
+}
+
+export function payoutReceipt(
+  receipt: TransactionReceipt,
+  owner: Address,
+  tokenId: bigint,
+  withdraw: boolean,
+) {
+  const logs = receipt.logs.filter((l) => isAddressEqual(l.address, manager))
+  const received = parseEventLogs({ logs, abi: holdingsAbi, eventName: 'Collect' }).find(
+    (e) => e.args.tokenId === tokenId && isAddressEqual(e.args.recipient, owner),
+  )
+  const removed = parseEventLogs({ logs, abi: holdingsAbi, eventName: 'DecreaseLiquidity' }).some(
+    (e) => e.args.tokenId === tokenId,
+  )
+  if (!received || removed !== withdraw) return
+  const transfers = parseEventLogs({ logs: receipt.logs, abi: erc20Abi, eventName: 'Transfer' }).filter(
+    (e) => isAddressEqual(e.args.to, owner),
+  )
+  const total = (address: Address) =>
+    transfers.reduce((n, e) => n + (isAddressEqual(address, e.address) ? e.args.value : 0n), 0n)
+  return [total(swapTokens.usd.address), total(swapTokens.yd.address)] as const
 }

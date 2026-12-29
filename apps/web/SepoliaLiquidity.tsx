@@ -6,6 +6,8 @@ import {
   erc20Abi,
   formatUnits,
   isHash,
+  parseEventLogs,
+  isAddressEqual,
   type Address,
   type Hex,
 } from 'viem'
@@ -16,7 +18,9 @@ import {
   manager,
   mintCall,
   mintedPosition,
+  positionAbi,
 } from '../../packages/chain/sepolia-liquidity'
+import { increaseCall, verifyHolding } from '../../packages/chain/sepolia-positions'
 import { swapTokens, type SwapAsset } from '../../packages/chain/sepolia-swap'
 import { Link, useUI } from './ui'
 import { injectedWallet, requestWallet } from './wallet-login'
@@ -36,9 +40,9 @@ function pendingTx(key: string): Pending | undefined {
   }
 }
 
-export function SepoliaLiquidity() {
+export function SepoliaLiquidity({ tokenId }: { tokenId?: bigint }) {
   const owner = useUI().s.address as Address
-  const key = 'yd-sepolia-liquidity:' + owner
+  const key = 'yd-sepolia-liquidity:' + owner + (tokenId ? ':' + tokenId : '')
   const [state, setState] = useState<State>()
   const [input, setInput] = useState('2')
   const [busy, setBusy] = useState(false)
@@ -114,12 +118,18 @@ export function SepoliaLiquidity() {
         throw Error('交易执行失败，请查看回执并刷新余额。')
       }
       if (tx.action === 'mint') {
-        const position = mintedPosition(receipt, owner)
+        const position = tokenId
+          ? parseEventLogs({
+              abi: positionAbi,
+              eventName: 'IncreaseLiquidity',
+              logs: receipt.logs.filter((log) => isAddressEqual(log.address, manager)),
+            }).find((log) => log.args.tokenId === tokenId && log.args.liquidity > 0n)?.args
+          : mintedPosition(receipt, owner)
         if (!position) throw Error('交易已确认，但未核实仓位。请先查看回执，勿重复建仓。')
         setDone(
           '仓位 #' +
             position.tokenId +
-            ' 创建成功，实际投入 ' +
+            (tokenId ? ' 追加成功，实际投入 ' : ' 创建成功，实际投入 ') +
             usd(position.amount0) +
             ' MockUSDC 和 ' +
             position.amount1 +
@@ -152,18 +162,32 @@ export function SepoliaLiquidity() {
       const current = depositAmounts(amounts.yd, fresh.price)
       if (current.usd !== amounts.usd) throw Error('池价已变化，请核对新的投入数量。')
       if (assets.some((asset) => fresh.balances[asset] < amounts[asset])) throw Error('代币余额不足。')
+      if (tokenId) {
+        const { position } = await verifyHolding(client, owner, tokenId)
+        if (position.lower !== -887220 || position.upper !== 887220)
+          throw Error('仅支持追加全范围仓位。')
+      }
       let hash: Hex
       setNotice('请在钱包中核对并确认本次操作。')
       if (action === 'mint') {
         if (assets.some((asset) => fresh.approved[asset] < amounts[asset]))
           throw Error('请先完成两项授权。')
         const block = await client.getBlock()
-        const { request } = await client.simulateContract({
-          ...mintCall(owner, amounts, block.timestamp),
-          account: owner,
-        })
-        await check()
-        hash = await wallet.writeContract(request)
+        if (tokenId) {
+          const { request } = await client.simulateContract({
+            ...increaseCall(tokenId, amounts, block.timestamp),
+            account: owner,
+          })
+          await check()
+          hash = await wallet.writeContract(request)
+        } else {
+          const { request } = await client.simulateContract({
+            ...mintCall(owner, amounts, block.timestamp),
+            account: owner,
+          })
+          await check()
+          hash = await wallet.writeContract(request)
+        }
       } else {
         if (fresh.approved[action] >= amounts[action]) return setNotice('授权额度已足够。')
         await check()
@@ -189,8 +213,11 @@ export function SepoliaLiquidity() {
   return (
     <>
       <div className="between">
-        <h1>添加流动性</h1>
-        <div className="row"><Link to="/wallet/positions">我的流动性仓位</Link><Link to="/wallet">返回钱包</Link></div>
+        <h1>{tokenId ? '追加流动性 · #' + tokenId : '添加流动性'}</h1>
+        <div className="row">
+          <Link to="/wallet/positions">我的流动性仓位</Link>
+          <Link to="/wallet">返回钱包</Link>
+        </div>
       </div>
       <section className="card stack">
         <div className="between">
@@ -207,6 +234,7 @@ export function SepoliaLiquidity() {
         )}
         {!done && (
           <>
+            <p className="lp-warning">YD 只能按整数结算。小额投入在撤回时可能因取整少收 1 YD。</p>
             <label>
               投入 YD（正整数）
               <input
@@ -266,7 +294,7 @@ export function SepoliaLiquidity() {
             disabled={busy || !amounts || !!insufficient || next !== 'mint'}
             onClick={() => void run('mint')}
           >
-            3. 创建仓位
+            {tokenId ? '3. 追加到仓位 #' + tokenId : '3. 创建仓位'}
           </button>
         )}
         <p role="status">{notice}</p>

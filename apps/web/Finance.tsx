@@ -112,6 +112,8 @@ export function Finance() {
   if (path === '/wallet/swap' && s.walletAuth) return <SepoliaSwap />
   if (path === '/wallet/positions' && s.walletAuth) return <SepoliaPositions key={s.address} />
   if (path === '/wallet/liquidity' && s.walletAuth) return <SepoliaLiquidity key={s.address} />
+  if (/^\/wallet\/liquidity\/[1-9]\d{0,76}$/.test(path) && s.walletAuth)
+    return <SepoliaLiquidity key={path + s.address} tokenId={BigInt(view)} />
   if (path === '/wallet/aave' && s.walletAuth) return <SepoliaAave />
   if (path === '/bills')
     return (
