@@ -20,6 +20,8 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { factoryAbi, poolAbi, swapTokens } from '../packages/chain/sepolia-swap.ts'
 import { manager, positionAbi } from '../packages/chain/sepolia-liquidity.ts'
 
+import { holdingsAbi } from '../packages/chain/sepolia-positions.ts'
+
 const owner = privateKeyToAccount(generatePrivateKey())
 const pool = '0x56832B031BB0f91079831bA588F9e6579B3f57F8'
 const port = '3106'
@@ -77,6 +79,7 @@ try {
   await page.exposeFunction('liquidityRpc', async (method, params = []) => {
     if (method === 'personal_sign') return owner.signMessage({ message: hexToString(params[0]) })
     if (method === 'eth_chainId') return '0xaa36a7'
+    if (method === 'eth_getLogs') return logs.map((log) => ({ ...log, transactionHash: zeroHash }))
     if (method === 'eth_blockNumber') return '0x1'
     if (method === 'eth_getBlockByNumber')
       return { timestamp: '0x1000', number: '0x1', transactions: [], hash: zeroHash }
@@ -92,7 +95,7 @@ try {
     assert(['eth_call', 'eth_sendTransaction'].includes(method), method)
     const [tx] = params
     const { functionName, args } = decodeFunctionData({
-      abi: [...erc20Abi, ...factoryAbi, ...poolAbi, ...positionAbi],
+      abi: [...erc20Abi, ...factoryAbi, ...poolAbi, ...positionAbi, ...holdingsAbi],
       data: tx.data,
     })
     if (method === 'eth_sendTransaction') {
@@ -118,12 +121,35 @@ try {
     const result = {
       getPool: pool,
       slot0: [79544446240551651529174649n, 0, 0, 0, 0, 0, true],
-      balanceOf: asset === 'usd' ? 2973161n : 5n,
+      balanceOf:
+        tx.to.toLowerCase() === manager.toLowerCase()
+          ? BigInt(sent.includes('mint'))
+          : asset === 'usd'
+            ? 2973161n
+            : 5n,
+      tokenOfOwnerByIndex: 42n,
+      positions: [
+        0n,
+        zeroAddress,
+        swapTokens.usd.address,
+        swapTokens.yd.address,
+        3000,
+        -887220,
+        887220,
+        1992n,
+        0n,
+        0n,
+        0n,
+        0n,
+      ],
+      liquidity: 1001992n,
+      decreaseLiquidity: [1984079n, 1n],
+      collect: [0n, 0n],
       allowance: approved[asset],
       mint: [42n, 1992n, 1984080n, 2n],
     }[functionName]
     return encodeFunctionResult({
-      abi: [...erc20Abi, ...factoryAbi, ...poolAbi, ...positionAbi],
+      abi: [...erc20Abi, ...factoryAbi, ...poolAbi, ...positionAbi, ...holdingsAbi],
       functionName,
       result,
     })
@@ -139,6 +165,8 @@ try {
   await page.goto('/wallet')
   const button = (name) => page.getByRole('button', { name, exact: true })
   await button('签名登录').click()
+  await page.getByText('我的流动性仓位', { exact: true }).first().click()
+  await page.getByText('当前钱包暂无该池仓位').waitFor()
   await page.getByText('添加流动性', { exact: true }).first().click()
   await page.getByText('1.984127 MockUSDC', { exact: true }).waitFor()
   const input = page.getByLabel('投入 YD（正整数）')
@@ -163,6 +191,12 @@ try {
   mining = true
   await button('核对已提交交易').click()
   await page.getByText(/仓位 #42 创建成功，实际投入 1.98408 MockUSDC 和 2 YD/).waitFor()
+  assert.deepEqual(sent, ['usd', 'yd', 'mint'])
+  await page.getByText('我的流动性仓位', { exact: true }).click()
+  await page.getByText('仓位 #42', { exact: true }).waitFor()
+  await page.getByText('1.98408', { exact: true }).waitFor()
+  await page.getByText('1.984079', { exact: true }).waitFor()
+  await page.getByText('待领取手续费', { exact: true }).waitFor()
   assert.deepEqual(sent, ['usd', 'yd', 'mint'])
   console.log('PASS 分笔限额授权、刷新跳过已有额度、独立建仓和回执核对')
 } catch (e) {

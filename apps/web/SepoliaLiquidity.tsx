@@ -190,7 +190,7 @@ export function SepoliaLiquidity() {
     <>
       <div className="between">
         <h1>添加流动性</h1>
-        <Link to="/wallet">返回钱包</Link>
+        <div className="row"><Link to="/wallet/positions">我的流动性仓位</Link><Link to="/wallet">返回钱包</Link></div>
       </div>
       <section className="card stack">
         <div className="between">

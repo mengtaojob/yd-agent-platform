@@ -4,6 +4,7 @@ import { Link, useUI, SearchBox, Tabs, Badge } from './ui'
 import { ExternalWallet } from './ExternalWallet'
 import { SepoliaAave } from './SepoliaAave'
 import { SepoliaSwap } from './SepoliaSwap'
+import { SepoliaPositions } from './SepoliaPositions'
 import { SepoliaLiquidity } from './SepoliaLiquidity'
 /** 钱包、账单与 DAO 的路由视图，域内操作交给 economy，测试网交易由对应钱包组件处理。 */
 export function Finance() {
@@ -28,6 +29,7 @@ export function Finance() {
       <Link to="/wallet">钱包概览</Link>
       {s.walletAuth && <>
         <Link to="/wallet/swap">Sepolia 兑换</Link>
+        <Link to="/wallet/positions">我的流动性仓位</Link>
         <Link to="/wallet/liquidity">添加流动性</Link>
         <Link to="/wallet/aave">Aave V3 存取</Link>
       </>}
@@ -108,6 +110,7 @@ export function Finance() {
     </div>
   )
   if (path === '/wallet/swap' && s.walletAuth) return <SepoliaSwap />
+  if (path === '/wallet/positions' && s.walletAuth) return <SepoliaPositions key={s.address} />
   if (path === '/wallet/liquidity' && s.walletAuth) return <SepoliaLiquidity key={s.address} />
   if (path === '/wallet/aave' && s.walletAuth) return <SepoliaAave />
   if (path === '/bills')

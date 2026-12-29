@@ -665,3 +665,33 @@ svg {
     font-size: 20px;
   }
 }
+
+/* Sepolia 仓位的三组金额保持相同单位顺序。 */
+.lp-active {
+  color: #08634c;
+  background: #e1f8ef;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+.lp-metrics {
+  background: #f6f7fc;
+  border-radius: 10px;
+  padding: 18px;
+}
+.lp-amounts {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+.lp-amounts b {
+  font-size: 19px;
+  color: #0f172a;
+}
+.lp-warning {
+  color: #874413;
+  background: #fff7e8;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
