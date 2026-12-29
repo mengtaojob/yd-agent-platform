@@ -95,7 +95,7 @@ export function save(s: State) {
 /** 按场景名 scene 重建演示状态，同时清理索引表并沿用修订号序列。 */
 export function reset(scene: string) {
   check(!chain && !blocked(scene))
-  for (const table of ['queue', 'journal', 'events'])
+  for (const table of ['queue', 'journal', 'events', 'agent_credentials'])
     sql('DELETE FROM ' + table + ' WHERE scene=?', scene)
   const s = initial(scene)
   s.rev = read(scene).rev

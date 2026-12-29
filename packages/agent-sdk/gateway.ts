@@ -1,3 +1,4 @@
+import { invokeRemote, remotePort } from './remote'
 import { dramaRequest } from './drama'
 import { servicePort } from './ports.mjs'
 import { createHmac, timingSafeEqual } from 'node:crypto'
@@ -21,7 +22,11 @@ export function verify(x: Row, sig: string) {
 /** 等待 n 毫秒，供 Agent 状态轮询和演示延迟使用。 */
 export const sleep = (n: number) => new Promise((r) => setTimeout(r, n))
 /** 调用逻辑端口 port 的动作 path，b 为作业载荷，timeout 为执行与轮询共用的毫秒超时。 */
-export async function call(port: number, path: string, b: Row, timeout = 5000) {
+export async function call(port: number, path: string, b: Row, timeout = 5000, token?: string) {
+  if (port === remotePort) {
+    check(token, '缺少授权 Token')
+    return invokeRemote(path, token, b, timeout)
+  }
   if (port === 4717 && path === 'run') {
     const out = await dramaRequest('run', { ...b, purpose: 'probe' })
     correlate(b, out)

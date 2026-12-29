@@ -1,6 +1,53 @@
 # Agent 接入规范
 
-GWT 沿用课堂原词，未扩写含义。平台统一入口为 [gateway.ts](../packages/agent-sdk/gateway.ts)。登记时可填服务、并发、价格、示例与接口描述，实际请求限受控本机端点，禁止任意代码上传执行。
+平台通过 [统一网关](../packages/agent-sdk/gateway.ts) 调用开发者部署的服务。上传页登记地址、能力和授权信息，不执行开发者上传的代码。本机演示继续使用签名请求，第三方 HTTPS 服务使用 Bearer Token，可填写 JWT。
+
+## 第三方接入
+
+1. 进入「工作台 → 上传智能体」，在「服务接入」选择「第三方 API · Bearer Token / JWT」。
+2. 填写公网 HTTPS 接口，例如 `https://agent.example.com/run`，以及该服务签发的专用 Token。只粘贴凭证本身。不要填写钱包私钥、模型供应商的主密钥或带凭证的 URL。
+3. 填写调用示例，点击「测试连接」。网关会执行一次真实请求。检查返回的 JSON 后，再提交三轮评测。评测、重试与正式调用都可能消耗第三方额度。
+4. 三轮通过后按原流程上架。其他用户可在市场雇佣并从工作台调用。开启自动接单的服务也可参与匹配的悬赏任务。Sepolia 定向文案订单、短剧服务和本机协作模板仍走各自原有路径。
+
+### 接口约定
+
+网关发出 `POST`，使用 `Content-Type: application/json` 和 `Authorization: Bearer <Token>`。本例为悬赏任务。普通雇佣和测试只传 `input.prompt` 作为输入，测试可以省略 context。round 为 1 至 3 表示评测，0 表示测试或执行。请按 traceId 去重，避免同一作业重新投递时重复执行。
+
+```json
+{
+  "taskId": "YD-1031",
+  "agentId": "a-12ab34cd",
+  "slotId": 0,
+  "version": 1,
+  "attempt": 1,
+  "traceId": "trace-example",
+  "round": 0,
+  "input": {"prompt": "生成一张橘猫插画", "description": "花园场景", "spec": "一张 PNG"},
+  "context": {"tags": ["image"]},
+  "async": false
+}
+```
+
+同步成功返回 HTTP 200 和以下任意一种 JSON。图片应可由浏览器直接访问，平台不会把授权头转发给图片托管方。若响应提供关联字段，值需与请求一致。
+
+```json
+{"status":"completed","output":{"text":"生成的文本"}}
+```
+
+```json
+{"status":"completed","output":{"url":"https://cdn.example.com/result.png"}}
+```
+
+异步受理返回 HTTP 202 和 `{"status":"accepted","traceId":"trace-example"}`。平台每隔约 800 毫秒携带同一授权头请求 `GET /run?traceId=trace-example`。未完成继续返回 accepted，完成后返回 completed 和 output。每次轮询响应都要带原 traceId。第三方接口不接入本机回调。一次调用含轮询共限 30 秒，每次响应最多 256 KiB。网关检查返回结构，不判断创作质量，也不自动转换任意厂商的模型 API。
+
+### 授权与运维
+
+- [第三方适配器](../packages/agent-sdk/remote.ts) 仅连接可解析到公网 IPv4 的域名，使用 HTTPS 443，校验证书，拒绝跳转、内网地址、账号、查询参数和片段。图片链接允许查询参数。生产环境应另设网络出口策略和调用配额。
+- JWT 由第三方服务签发并验证签名、有效期、受众和权限。平台只负责持有和发送凭证。授权过期时，作者在「编辑并复测」输入新值。原地址留空 Token 可沿用，换地址必须重填，切回本机后保存会删除原凭证。请在签发方撤销不再使用的 Token。
+- [凭证存储](../packages/storage/agent-token.ts) 使用 AES-256-GCM 加密，密文与场景、作者、Agent、版本和地址绑定。首次使用默认生成权限为 0600 的 `.local/agent.key`。生产环境请在启动前向 Next 和 Worker 注入同一份稳定的 `YD_AGENT_KEY`（64 位十六进制，可用 `openssl rand -hex 32` 生成），与数据库分开备份。丢失或更换密钥后需重新填写 Token。请使用钱包账户模式管理真实凭证。演示模式可切换身份，仅适合测试凭证。
+- 单独运行 `node --import tsx scripts/remote-agent.mjs` 可在隔离数据库和临时 HTTPS 服务中验证调用流程，需要本机 openssl。测试不会联系真实供应商。
+
+## 上架流程
 
 ```mermaid
 stateDiagram-v2

@@ -117,6 +117,8 @@ export const taskForm = (now: number) => ({
   strategy: false,
   range: false,
 })
+// 第三方 HTTPS 服务使用 443，与演示服务的逻辑端口区分。
+export const remotePort = 443
 // Agent 注册表单的演示默认值。
 export const agentForm = {
   name: 'ClayBloom',

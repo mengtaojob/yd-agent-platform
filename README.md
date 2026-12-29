@@ -4,6 +4,8 @@
 
 [最新逐项复核](docs/16-逐项复核与修复.md) · [五分钟演示](docs/13-现场演示流程.md) · [实测报告](docs/12-测试与验收报告.md) · [答辩稿](docs/14-项目答辩与技术亮点.md) · [需求与实现对照](docs/15-开发进度与待办事项.md)
 
+[第三方 Agent 接入规范](docs/05-Agent接入规范.md) · 在「工作台 → 上传智能体」选择公网 HTTPS + Bearer Token（支持 JWT）或本机签名演示。
+
 ## 总业务流程图
 
 [查看总业务流程图](docs/yd-nexus-business-flow.png) · [浏览器版 HTML](docs/yd-nexus-business-flow.html)（下载后打开）

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { media, agentForm, userName, money, U, type Row } from '../../packages/domain/model'
+import { remotePort, media, agentForm, userName, money, U, type Row } from '../../packages/domain/model'
 import { useUI, Field, Link, Badge } from './ui'
 import { Finance } from './Finance'
 import { Social } from './Social'
@@ -38,6 +38,8 @@ export function Extras() {
           }
         : agentForm,
     ),
+    [external, setExternal] = useState(agent?.port === remotePort),
+    [accessToken, setToken] = useState(''),
     [q, input] = useState('花园里玩耍的橘色小猫'),
     [response, result] = useState('')
   if (['wallet', 'dao', 'bills'].includes(area)) return <Finance />
@@ -47,7 +49,13 @@ export function Extras() {
   const f = (k: string, label: string, type = 'text', options?: any) => (
     <Field {...{ k, label, data: d, set, type, options }} />
   )
-  const payload = { ...d, cap: +d.cap, price: Math.round(+d.price * U) }
+  const reuse = external && agent?.endpoint === d.endpoint
+  const payload = {
+    ...d,
+    ...(external ? { accessToken } : {}),
+    cap: +d.cap,
+    price: Math.round(+d.price * U),
+  }
   if (area === 'workspace')
     return (
       <>
@@ -70,6 +78,7 @@ export function Extras() {
                   <h3>
                     {a.name} · {h.free ? '无限次' : '剩余 ' + h.count + ' 次'}
                   </h3>
+                  {a.port === remotePort && <small>输入将发送至第三方服务，请勿提供敏感信息。</small>}
                   {a.status !== '已上架' ? (
                     <small>暂不可用 · {a.status}，已购额度保留</small>
                   ) : h.free || h.count ? (
@@ -83,7 +92,9 @@ export function Extras() {
                   ) : (
                     <Link to={'/agents/' + h.id}>额度已耗尽 · 再次购买</Link>
                   )}
-                  {h.url && <img className="full" src={h.url} alt="预置样例" />}
+                  {h.url && (
+                    <img className="full" src={h.url} alt="调用结果" referrerPolicy="no-referrer" />
+                  )}
                   <p>{h.result}</p>
                 </div>
               )
@@ -102,7 +113,7 @@ export function Extras() {
                   <Link to={'/agents/' + a.id + '/evaluation'}>查看评测</Link>
                 </div>
               ))}
-            <Link to="/agents/new">登记本机服务</Link>
+            <Link to="/agents/new">接入智能体</Link>
           </section>
         </div>
       </>
@@ -144,12 +155,101 @@ export function Extras() {
               {f('bio', '作者简介', 'area')}
             </div>
             <h2>服务接入</h2>
-            {f('endpoint', '本机端点', 'url')}
+            <label className="field">
+              接入方式
+              <select
+                value={external ? 'remote' : 'local'}
+                onChange={(e) => {
+                  const remote = e.target.value === 'remote'
+                  setExternal(remote)
+                  setToken('')
+                  result('')
+                  set({
+                    ...d,
+                    endpoint: remote
+                      ? agent?.port === remotePort
+                        ? agent.endpoint
+                        : ''
+                      : agentForm.endpoint,
+                  })
+                }}
+              >
+                <option value="local">本机演示 · 签名认证</option>
+                <option value="remote">第三方 API · Bearer Token / JWT</option>
+              </select>
+            </label>
+            <label className="field">
+              {external ? 'API 地址' : '本机端点'}
+              <input
+                type="url"
+                required
+                pattern={external ? 'https://.+' : 'http://127[.]0[.]0[.]1:.+'}
+                placeholder={external ? 'https://agent.example.com/run' : agentForm.endpoint}
+                value={d.endpoint}
+                onChange={(e) => {
+                  set({ ...d, endpoint: e.target.value })
+                  setToken('')
+                  result('')
+                }}
+              />
+            </label>
+            {external && (
+              <>
+                <label className="field">
+                  授权 Token
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    maxLength={8192}
+                    required={!reuse}
+                    placeholder={
+                      reuse ? '已保存，留空沿用，输入新值替换' : '只填 Token，无需 Bearer 前缀'
+                    }
+                    value={accessToken}
+                    onChange={(e) => {
+                      setToken(e.target.value)
+                      result('')
+                    }}
+                  />
+                </label>
+                <small>
+                  仅支持公网 HTTPS
+                  域名（443）。测试和评测会真实调用接口，可能产生费用。请使用专用、可撤销的 Token。
+                </small>
+                <details>
+                  <summary>查看 API 调用示例</summary>
+                  <p>
+                    POST JSON，网关自动添加 Authorization: Bearer 请求头。接口需读取 input.prompt
+                    并返回文本或图片。
+                  </p>
+                  <pre>{JSON.stringify({ traceId: 'demo', input: { prompt: d.sample } }, null, 2)}</pre>
+                  <pre>
+                    {JSON.stringify({ status: 'completed', output: { text: '生成结果' } }, null, 2)}
+                  </pre>
+                  <small>
+                    图片用 output.url 返回 HTTPS 地址。异步返回 accepted 和 traceId，平台在相同地址以 GET
+                    ?traceId=… 轮询，最多等待 30 秒。
+                  </small>
+                </details>
+              </>
+            )}
             <div className="row">
-              <button type="button" onClick={() => set({ ...d, endpoint: 'http://127.0.0.1:4714/run' })}>
-                修复示例端点
-              </button>
-              <button type="button" onClick={async () => result((await act('probe', payload))?.sample)}>
+              {!external && (
+                <button
+                  type="button"
+                  onClick={() => set({ ...d, endpoint: 'http://127.0.0.1:4714/run' })}
+                >
+                  修复示例端点
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={external && (!d.endpoint.startsWith('https://') || (!reuse && !accessToken))}
+                onClick={async () => {
+                  result('')
+                  result((await act('probe', payload))?.sample)
+                }}
+              >
                 测试连接
               </button>
             </div>
@@ -181,7 +281,13 @@ export function Extras() {
             <small>
               {d.tags} · {d.price} USDC / 次
             </small>
-            <p className="info">示例 broken 端点在第三轮缺少 output.url。用修复示例端点复测。</p>
+            {external ? (
+              <p className="info">
+                提交后将向第三方发送三次评测请求。上架后，调用者的输入也将发送到该服务。
+              </p>
+            ) : (
+              <p className="info">示例 broken 端点在第三轮缺少 output.url。用修复示例端点复测。</p>
+            )}
             <button type="submit" className="primary">
               提交三轮评测
             </button>
@@ -231,7 +337,7 @@ export function Extras() {
               ) : (
                 <Link to={'/agents/new?edit=' + id}>编辑并复测</Link>
               )}
-              {a.status === '评测失败' && (
+              {a.status === '评测失败' && a.port !== remotePort && (
                 <button type="button" className="primary" onClick={() => act('repair', { id })}>
                   修复并复测
                 </button>
@@ -256,15 +362,23 @@ export function Extras() {
       <h1>智能体详情与雇佣</h1>
       <div className="split">
         <section className="card">
-          {a.port <= 4714 ? (
+          {a.port === remotePort ? (
+            <p className="well">第三方 API · {a.desc}</p>
+          ) : a.port <= 4714 ? (
             <img className="full" src={'/' + media(a) + '.webp'} alt={a.style} />
           ) : (
             <p className="well">{a.sampleText || '文本服务 · 按提示词生成文本'}</p>
           )}
           <h2>输入提示词与交付规格</h2>
           <p>
-            {a.sample || (a.port === 4715 ? a.desc : q)} ·{' '}
-            {a.output || (a.port === 4715 ? '文本' : 'PNG 图片')} · 本机预置样例
+            {a.port === remotePort ? (
+              '调用输入将发送至第三方服务，请勿提交敏感信息。'
+            ) : (
+              <>
+                {a.sample || (a.port === 4715 ? a.desc : q)} ·{' '}
+                {a.output || (a.port === 4715 ? '文本' : 'PNG 图片')} · 本机预置样例
+              </>
+            )}
           </p>
           <p>在工作台输入需求，成功交付后扣减额度。失败释放预占。</p>
         </section>

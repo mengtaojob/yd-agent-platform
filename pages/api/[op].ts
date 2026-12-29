@@ -1,3 +1,5 @@
+import { resolveToken, saveToken } from '../../packages/storage/agent-token'
+import { remotePort } from '../../packages/agent-sdk/remote'
 import { sessionName } from '../../packages/storage/session-name'
 import { trimEvents } from '../../packages/domain/events'
 import { servicePort } from '../../packages/agent-sdk/ports.mjs'
@@ -5,7 +7,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { randomUUID, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { db, one, sql, read, tx, blocked, chain, reset, save } from '../../packages/storage/db'
-import { check, get, snapshot, walletScene } from '../../packages/domain/core'
+import { check, str, get, snapshot, walletScene } from '../../packages/domain/core'
 import { call } from '../../packages/agent-sdk/gateway'
 import { command, endpoint } from '../../packages/domain/actions'
 import type { Row } from '../../packages/domain/model'
@@ -55,9 +57,19 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
     check(!op.startsWith('_'))
     let sample = ''
     if (op === 'probe') {
-      const port = endpoint(d.endpoint),
-        b = { traceId: trace, attempt: 1, input: { prompt: d.sample } }
-      sample = JSON.stringify({ request: b, response: await call(port, d.endpoint.split('/').pop(), b) })
+      const port = endpoint(d.endpoint)
+      const remote = port === remotePort
+      const { user, scene } = session()
+      const previous = remote && d.id ? read(scene).agents.find(a => a.id === d.id) : undefined
+      const token = remote ? resolveToken(scene, user, d.endpoint, d.accessToken, previous) : undefined
+      const b = {
+        traceId: trace, attempt: 1, input: { prompt: str(d.sample) },
+        ...(remote ? { taskId: trace, agentId: previous?.id || 'probe', version: previous?.v || 1,
+          slotId: 0, async: d.mode === '异步', round: 0 } : {}),
+      }
+      const response = await call(port, remote ? d.endpoint : d.endpoint.split('/').pop(), b, remote ? 30000 : 5000, token)
+      check(session().user === user && session().scene === scene, '会话已切换')
+      sample = JSON.stringify({ request: b, response }, null, 2)
     }
     let chainScope: string | undefined
     if (auth && !platformSession(req)) return unauthorized()
@@ -125,7 +137,12 @@ export default async function api(req: NextApiRequest, res: NextApiResponse) {
           const t = s.tasks.find((t) => t.id === d.id)
           check(t && (t.version ?? 1) === d.expectedVersion, '任务内容已变更，请重新核对预算与交付要求')
         }
-        result = command(s, user, op, d)
+        if (op === 'register' || op === 'repair') {
+          const { accessToken, ...fields } = d
+          const previous = s.agents.find(a => a.id === fields.id)
+          result = command(s, user, op, fields)
+          saveToken(scene, s.agents.find(a => a.id === result.id)!, accessToken, previous)
+        } else result = command(s, user, op, d)
         if (chainScope && s.moves.length === 1) s.moves[0].command = { scope, key }
         save(s)
       }

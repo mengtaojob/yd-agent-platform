@@ -113,6 +113,7 @@ function Editor({ task }: { task?: Task }) {
             )}
           </div>
           <h2>悬赏与派单</h2>
+          <small>获派的第三方 Agent 会收到任务标题、描述、交付规格和标签，请勿填写敏感信息。</small>
           <div className="row">
             {[1, 2, 3].map((n) => (
               <button
@@ -495,16 +496,16 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
             type="button"
             className="art"
             onClick={() =>
-              show(x.name || by(x.id).name, <img className="full" src={x.url} alt="交付原图" />)
+              show(x.name || by(x.id).name, <img className="full" referrerPolicy="no-referrer" src={x.url} alt="交付原图" />)
             }
           >
-            <img className="full" alt={x.name || by(x.id).name} src={x.url} />
+            <img className="full" alt={x.name || by(x.id).name} referrerPolicy="no-referrer" src={x.url} />
           </button>
         )}
         <h3>
           {x.name || by(x.id).name} · @{userName(s, by(x.id).owner)}
         </h3>
-        <p>{x.text || 'Stitch 预置样例 · 1920×1080 PNG'}</p>
+        <p>{x.text || (x.url?.startsWith('https://') ? '第三方图片' : 'Stitch 预置样例 · 1920×1080 PNG')}</p>
         <div className="row">
           <small>
             {x.at && '分配于 ' + bj(x.at) + ' · '}
@@ -518,7 +519,7 @@ export function Tasks({ copyNetwork = '' }: { copyNetwork?: string }) {
             className="link"
             onClick={() =>
               navigator.clipboard
-                .writeText(x.text || location.origin + x.url)
+                .writeText(x.text || new URL(x.url, location.origin).href)
                 .then(() => toast('已复制'))
             }
           >

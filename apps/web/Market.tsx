@@ -1,5 +1,5 @@
 import { Grid2X2, List, Plus, ArrowRight } from 'lucide-react'
-import { media, U, cats, money, tags, userName, type Agent } from '../../packages/domain/model'
+import { remotePort, media, U, cats, money, tags, userName, type Agent } from '../../packages/domain/model'
 import { Link, SearchBox, Tabs, useFilters, useUI } from './ui'
 /** Agent 市场，提供筛选和服务详情，copyNetwork 为文案服务入口的网络显示名。 */
 export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
@@ -40,12 +40,12 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
     show(
       a.name + ' · ' + a.style,
       <div className="stack">
-        {a.port === 4715 ? (
+        {a.port === remotePort ? <p>调用输入会发送至第三方服务。</p> : a.port === 4715 ? (
           <p className="well">{a.sampleText || '文本服务 · 根据输入返回文本'}</p>
         ) : (
           <img className="full" alt={a.style} src={'/' + media(a) + '.webp'} />
         )}
-        <p>{a.desc} · 本机预置样例</p>
+        <p>{a.desc}{a.port !== remotePort && ' · 本机预置样例'}</p>
         <small>
           @{userName(s, a.owner)} · 通过评测 · {money(a.price)} USDC / 次
         </small>
@@ -178,7 +178,8 @@ export function Market({ copyNetwork = '' }: { copyNetwork?: string }) {
         <div className={f.list ? 'stack list' : 'grid'}>
           {list.map((a) => (
             <article key={a.id} className="card agent">
-              {a.port <= 4713 && (
+              {a.port === remotePort && <span className="tag">第三方 API</span>}
+              {a.port >= 4711 && a.port <= 4713 && (
                 <button type="button" className="art" onClick={() => preview(a)}>
                   <img alt={a.style} className="cover" src={'/' + media(a) + '.webp'} />
                   <span>{a.style}</span>

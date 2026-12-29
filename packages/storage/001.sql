@@ -24,3 +24,6 @@ CREATE TABLE IF NOT EXISTS workers(id TEXT PRIMARY KEY,at INTEGER);
 -- 演示会话的最近在线时间，sid 对应 sessions.id。
 CREATE TABLE IF NOT EXISTS presence(sid TEXT PRIMARY KEY REFERENCES sessions(id), at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS recent_presence ON presence(at);
+
+-- 凭证独立于可序列化的业务快照，密文绑定场景、作者、版本和地址。
+CREATE TABLE IF NOT EXISTS agent_credentials(scene TEXT,agent TEXT,nonce BLOB,tag BLOB,cipher BLOB,PRIMARY KEY(scene,agent));

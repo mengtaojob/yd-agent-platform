@@ -22,6 +22,7 @@ function run(...args) {
 }
 // file 为 scripts 下的 TypeScript 文件名，不含扩展名。
 const ts = (file) => run('--import', 'tsx', 'scripts/' + file + '.ts')
+run('--import', 'tsx', 'scripts/remote-agent.mjs')
 ts('cursor')
 ts('social')
 ts('flow')

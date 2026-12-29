@@ -285,7 +285,7 @@ async function send(op: string, data: Row, state?: State, after = '', walletAddr
   try {
     return await request()
   } catch (error) {
-    if (!state || !(error instanceof TypeError)) throw error
+    if (!state || op === 'probe' || !(error instanceof TypeError)) throw error
     await new Promise((ok) => setTimeout(ok, 350))
     return request()
   }

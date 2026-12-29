@@ -1,3 +1,4 @@
+import { remotePort, remoteURL } from '../agent-sdk/remote'
 import { baseline, configure } from './policy'
 import { randomUUID } from 'node:crypto'
 import { audit, check, enqueue, event, get, isOperator, note, str } from './core'
@@ -6,9 +7,14 @@ import { economy } from './economy'
 import { flowAction } from './workflow'
 /** 解析表单地址 url，校验演示 Agent 的端口与路径，并返回逻辑端口。 */
 export const endpoint = (url: string) => {
+  check(typeof url === 'string', '请填写 API 地址')
+  if (url.startsWith('https://')) {
+    remoteURL(url)
+    return remotePort
+  }
   if (url === 'http://127.0.0.1:4717/run') return 4717
   const m = /^http:\/\/127\.0\.0\.1:(471[1-5])\/(run|broken|empty|irrelevant)$/.exec(url)
-  check(m, '仅允许受控本机端点 4711 至 4715 或短剧 4717/run')
+  check(m, '请使用公网 HTTPS 地址或受控本机演示端点')
   return +m[1]
 }
 /** 处理 /api/[op] 的业务命令。s 为场景，me 为操作者，op 为动作名，d 为动作载荷。 */
@@ -124,12 +130,12 @@ export function command(s: State, me: string, op: string, d: Row): Row {
         '仅作者可编辑空闲版本',
       )
       if (op === 'repair') {
-        check(a?.status === '评测失败')
+        check(a?.status === '评测失败' && a.port !== remotePort)
         d = { ...a, tags: a.tags.join(','), endpoint: 'http://127.0.0.1:4714/run', draft: false }
       }
       const name = str(d.name, 48),
         ts = tags(str(d.tags)),
-        port = endpoint(str(d.endpoint))
+        port = endpoint(d.endpoint)
       check(
         !s.agents.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase()),
         '名称已存在',

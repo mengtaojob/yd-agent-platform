@@ -1,3 +1,5 @@
+import { readToken } from '../../packages/storage/agent-token'
+import { remotePort } from '../../packages/agent-sdk/remote'
 import { randomUUID } from 'node:crypto'
 import { tx, sql, one, read, save, blocked, db } from '../../packages/storage/db'
 import { check, audit, event, enqueue, note } from '../../packages/domain/core'
@@ -156,7 +158,7 @@ export function finish(s: State, j: Row, out: Row, error = '') {
     h.pending = false
     if (a.busy === a.cap) a.last = s.now
     a.busy--
-    h.result = error || out.output.text || (a.port === 4717 ? '30 秒动态分镜已交付' : '预置样例已交付')
+    h.result = error || out.output.text || (a.port === remotePort ? '图片已交付' : a.port === 4717 ? '30 秒动态分镜已交付' : '预置样例已交付')
     h.url = error ? undefined : out.output?.url
     if (!error && !h.free) h.count--
   } else if (j.type === '协作') {
@@ -350,28 +352,30 @@ export async function perform(work: NonNullable<ReturnType<typeof claim>>) {
         if (evalOnly) validate(out, prompt)
         else validateMovie(out, prompt)
       } else {
+        const external = !n && a?.port === remotePort
         out = await call(
           n ? 4711 : a!.port,
-          a?.endpoint?.split('/').pop() || 'run',
+          external ? a.endpoint : a?.endpoint?.split('/').pop() || 'run',
           {
             taskId: j.id,
-            version: j.v,
-            slotId: j.i,
+            version: external ? a.v : j.v,
+            slotId: external ? j.i ?? 0 : j.i,
             agentId: j.agent || a?.id,
             attempt: j.try || 1,
             traceId: j.trace,
-            input: { prompt },
+            input: external && t ? { prompt, description: t.desc, spec: t.spec } : { prompt },
             context: { tags: t?.tags || a?.tags },
-            async: a?.mode === '异步' || (!!t && j.i === 1),
+            async: a?.mode === '异步' || (!external && !!t && j.i === 1),
             round: j.type === '评测' ? j.i : 0,
             node: n?.name,
             fail: run?.fault && j.try === 1,
             delay: slow ? delay * 4 : t ? delay * (j.i + 1) : 160,
           },
-          n ? 35000 : slow ? delay * 2.4 : Math.max(6000, delay * 4),
+          external ? 30000 : n ? 35000 : slow ? delay * 2.4 : Math.max(6000, delay * 4),
+          external ? readToken(scene, a) : undefined,
         )
         if (out.status === 'failed') throw Error(out.error)
-        if (!n) validate(out, prompt)
+        if (!n && !external) validate(out, prompt)
       }
       if (t?.fault === '全部失败') throw Error('永久错误')
     } catch (e: any) {
